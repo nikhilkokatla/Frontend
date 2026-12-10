@@ -1,3 +1,4 @@
+import { PermissionStore } from '../../core/services/permission-store.service';
 import { Component, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
@@ -39,11 +40,11 @@ const dateRangeValidator: ValidatorFn = (control: AbstractControl): ValidationEr
           @for(member of initialMembers();track member.userId){<div class="member-row"><span>{{userName(member.userId)}}</span><span>{{roleLabel(member.projectRole)}}</span><button type="button" (click)="removeInitialMember(member.userId)" aria-label="Remove initial member">Remove</button></div>}@empty{<p class="empty">No additional members selected. The project lead will be added as Project Admin.</p>}
         </section>
         <p class="contract-note">Project type and visibility are not accepted by the current backend create-project DTO, so they are not requested here.</p>
-        <div class="actions"><a class="secondary link-button" routerLink="/projects">Cancel</a><button class="primary" type="submit" [disabled]="form.invalid || submitting()">{{ submitting() ? 'Creating...' : 'Create project' }}</button></div>
+        <div class="actions"><a class="secondary link-button" routerLink="/projects">Cancel</a>@if (permissions.canCreateProject()) { <button class="primary" type="submit" [disabled]="form.invalid || submitting()">{{ submitting() ? 'Creating...' : 'Create project' }}</button> }</div>
       </form>
     </section>`,
   styles: [`
-    .page header{margin-bottom:20px}.page nav{font-size:12px;color:#526071}.page nav a{color:inherit;text-decoration:none}h1{font-size:26px;margin:6px 0}.section{padding:20px 0;border-top:1px solid #dce2eb}.section h2{font-size:16px;margin:0 0 16px}.section-heading p{margin:5px 0 0;color:#526071;font-size:13px}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.fields label,.member-add label{display:grid;gap:6px;font-size:13px;font-weight:650}.fields input,.fields select,.fields textarea,.member-add select{height:42px;width:100%;border:1px solid #cbd4dc;border-radius:5px;padding:0 10px;background:#fff}.fields textarea{height:auto;padding:10px;resize:vertical}.fields small{font-size:11px;color:#526071;font-weight:400}.wide{grid-column:1/-1}.field-error{font-size:12px;color:#a61b1b}.member-add{display:grid;grid-template-columns:minmax(200px,1fr) minmax(180px,.7fr) auto;gap:12px;align-items:end}.member-row{display:grid;grid-template-columns:1fr 180px 100px;align-items:center;padding:10px 0;border-bottom:1px solid #edf0f4;font-size:13px}.member-row button{border:0;background:none;color:#a61b1b;text-align:right}.empty{color:#526071;font-size:13px}.contract-note{padding:12px;background:#edf3f0;color:#35564e;font-size:12px}.actions{display:flex;justify-content:flex-end;gap:10px;padding:20px 0}.primary,.secondary{height:42px;padding:0 16px;border-radius:5px;font-weight:700}.primary{border:0;background:#3069a8;color:#fff}.primary:disabled{opacity:.55}.secondary{display:inline-flex;align-items:center;border:1px solid #cbd4dc;background:#fff;color:#2d3b45;text-decoration:none}.notice{padding:12px;border-radius:5px;margin:12px 0}.error{background:#fdeaea;color:#a61b1b}
+    .page header{margin-bottom:20px}.page nav{font-size:12px;color:var(--text-secondary)}.page nav a{color:inherit;text-decoration:none}h1{font-size:26px;margin:6px 0}.section{padding:20px 0;border-top:1px solid var(--border-color)}.section h2{font-size:16px;margin:0 0 16px}.section-heading p{margin:5px 0 0;color:var(--text-secondary);font-size:13px}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.fields label,.member-add label{display:grid;gap:6px;font-size:13px;font-weight:650}.fields input,.fields select,.fields textarea,.member-add select{height:42px;width:100%;border:1px solid var(--input-border-color);border-radius:var(--radius);padding:0 10px;background:var(--surface-color)}.fields textarea{height:auto;padding:10px;resize:vertical}.fields small{font-size:11px;color:var(--text-secondary);font-weight:400}.wide{grid-column:1/-1}.field-error{font-size:12px;color:var(--error-color)}.member-add{display:grid;grid-template-columns:minmax(200px,1fr) minmax(180px,.7fr) auto;gap:12px;align-items:end}.member-row{display:grid;grid-template-columns:1fr 180px 100px;align-items:center;padding:10px 0;border-bottom:1px solid var(--surface-muted);font-size:13px}.member-row button{border:0;background:none;color:var(--error-color);text-align:right}.empty{color:var(--text-secondary);font-size:13px}.contract-note{padding:12px;background:var(--success-bg);color:var(--text-secondary);font-size:12px}.actions{display:flex;justify-content:flex-end;gap:10px;padding:20px 0}.primary,.secondary{height:42px;padding:0 16px;border-radius:var(--radius);font-weight:700}.primary{border:0;background:var(--primary-color);color:#fff}.primary:disabled{opacity:.55}.secondary{display:inline-flex;align-items:center;border:1px solid var(--input-border-color);background:var(--surface-color);color:var(--text-secondary);text-decoration:none}.notice{padding:12px;border-radius:var(--radius);margin:12px 0}.error{background:var(--error-bg);color:var(--error-color)}
     @media(max-width:700px){.fields{grid-template-columns:1fr}.wide{grid-column:auto}.member-add{grid-template-columns:1fr}.member-row{grid-template-columns:1fr auto}.member-row button{grid-column:2}}
   `]
 })
@@ -66,6 +67,7 @@ export class ProjectCreateComponent implements OnInit {
     private platform: PlatformService,
     private departmentsApi: DepartmentService,
     private usersApi: UserService,
+    readonly permissions: PermissionStore,
   ) {
     this.form = fb.nonNullable.group({
       name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(120)]],
@@ -115,7 +117,7 @@ export class ProjectCreateComponent implements OnInit {
   removeInitialMember(userId: string): void { this.initialMembers.update(members => members.filter(member => member.userId !== userId)); }
 
   submit(): void {
-    if (this.form.invalid || this.submitting()) {
+    if (!this.permissions.canCreateProject() || this.form.invalid || this.submitting()) {
       this.form.markAllAsTouched();
       return;
     }
@@ -132,7 +134,13 @@ export class ProjectCreateComponent implements OnInit {
       initialMembers: this.initialMembers(),
     };
     this.projects.create(request).pipe(finalize(() => this.submitting.set(false))).subscribe({
-      next: response => void this.router.navigate(['/projects', response.data.id]),
+      next: response => {
+        this.permissions.reload().subscribe({
+          next: () => void this.router.navigate(this.permissions.hasProjectPermission(response.data.id, 'PROJECT_VIEW')
+            ? ['/projects', response.data.id] : ['/projects']),
+          error: () => void this.router.navigate(['/my-work']),
+        });
+      },
       error: error => this.error.set(error?.error?.message || 'Unable to create project.'),
     });
   }

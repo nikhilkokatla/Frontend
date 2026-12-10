@@ -26,7 +26,7 @@ interface ParentOption { id: string; ticketKey: string; title: string; type: Tic
           <label class="wide">Title<input formControlName="title" maxlength="250" placeholder="Short, actionable summary"></label>
           <label class="wide">Description<textarea formControlName="description" maxlength="20000" rows="6" placeholder="Describe the work"></textarea></label>
           <label>Priority<select formControlName="priority"><option value="">Use project default</option><option>LOW</option><option>MEDIUM</option><option>HIGH</option><option>CRITICAL</option></select></label>
-          <label>Assignee<select formControlName="assigneeUserId"><option value="">Unassigned</option>@for(member of members();track member.userId){<option [value]="member.userId">{{member.fullName}} · {{member.email}}</option>}</select></label>
+          @if (canAssign()) { <label>Assignee<select formControlName="assigneeUserId"><option value="">Unassigned</option>@for(member of members();track member.userId){<option [value]="member.userId">{{member.fullName}} · {{member.email}}</option>}</select></label> }
           <label>Parent ticket<select formControlName="parentTicketId"><option value="">No parent</option>@for(parent of parentTickets();track parent.id){<option [value]="parent.id">{{parent.ticketKey}} · {{parent.title}}</option>}</select></label>
           <label>Story points<input type="number" min="0" formControlName="storyPoints"></label>
           <label>Due date<input type="date" formControlName="dueDate"></label>
@@ -37,7 +37,7 @@ interface ParentOption { id: string; ticketKey: string; title: string; type: Tic
       </form>
     </section>`,
   styles: [`
-    .page header{margin-bottom:20px}.page nav{font-size:12px;color:#526071}.page nav a{color:inherit;text-decoration:none}h1{font-size:26px;margin:6px 0}.section{border-top:1px solid #dce2eb;padding:18px 0}.section h2{font-size:16px;margin:0 0 15px}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.fields label,.file-label{display:grid;gap:7px;font-size:13px;font-weight:650}.fields input,.fields select,.fields textarea{width:100%;height:43px;border:1px solid #cbd4dc;border-radius:5px;padding:0 10px;background:#fff}.fields textarea{height:auto;padding:10px;resize:vertical}.wide{grid-column:1/-1}.section small{font-size:11px;color:#526071}.section ul{list-style:none;padding:0}.section li{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13px}.section li button{border:0;background:none;color:#a61b1b}.actions{display:flex;justify-content:flex-end;gap:10px;padding:18px 0}.primary,.secondary{height:40px;padding:0 15px;border-radius:5px;font-weight:700}.primary{border:0;background:#3069a8;color:#fff}.primary:disabled{opacity:.55}.secondary{display:inline-flex;align-items:center;border:1px solid #cbd4dc;background:#fff;color:#2d3b45;text-decoration:none}.notice{padding:12px;border-radius:5px;margin:12px 0}.error{background:#fdeaea;color:#a61b1b}.success{background:#e7f5ed;color:#18794e}@media(max-width:700px){.fields{grid-template-columns:1fr}.wide{grid-column:auto}}
+    .page header{margin-bottom:20px}.page nav{font-size:12px;color:var(--text-secondary)}.page nav a{color:inherit;text-decoration:none}h1{font-size:26px;margin:6px 0}.section{border-top:1px solid var(--border-color);padding:18px 0}.section h2{font-size:16px;margin:0 0 15px}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.fields label,.file-label{display:grid;gap:7px;font-size:13px;font-weight:650}.fields input,.fields select,.fields textarea{width:100%;height:43px;border:1px solid var(--input-border-color);border-radius:var(--radius);padding:0 10px;background:var(--surface-color)}.fields textarea{height:auto;padding:10px;resize:vertical}.wide{grid-column:1/-1}.section small{font-size:11px;color:var(--text-secondary)}.section ul{list-style:none;padding:0}.section li{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13px}.section li button{border:0;background:none;color:var(--error-color)}.actions{display:flex;justify-content:flex-end;gap:10px;padding:18px 0}.primary,.secondary{height:40px;padding:0 15px;border-radius:var(--radius);font-weight:700}.primary{border:0;background:var(--primary-color);color:#fff}.primary:disabled{opacity:.55}.secondary{display:inline-flex;align-items:center;border:1px solid var(--input-border-color);background:var(--surface-color);color:var(--text-secondary);text-decoration:none}.notice{padding:12px;border-radius:var(--radius);margin:12px 0}.error{background:var(--error-bg);color:var(--error-color)}.success{background:var(--success-bg);color:var(--success-color)}@media(max-width:700px){.fields{grid-template-columns:1fr}.wide{grid-column:auto}}
   `]
 })
 export class TicketCreateComponent implements OnInit {
@@ -81,15 +81,15 @@ export class TicketCreateComponent implements OnInit {
     this.organizationService.get().subscribe({ next: response => this.maxAttachmentMb.set(response.data.settings?.maxAttachmentMb ?? null) });
     this.projectService.getProjects({ size: 100 }).subscribe({
       next: response => {
-        const available = (response.data?.content || []).filter(project => {
-          const projectPermissions = this.permissions.projectRoles()[project.id]?.effectiveProjectPermissions || [];
-          const isMember = !!this.permissions.projectRoles()[project.id];
-          return isMember && projectPermissions.includes('TICKET_CREATE');
-        });
+        const available = (response.data?.content || []).filter(project =>
+          this.permissions.hasProjectPermission(project.id, 'TICKET_CREATE'));
         this.projects.set(available);
         const requestedProject = this.form.controls.projectId.value;
         if (requestedProject && available.some(project => project.id === requestedProject)) this.loadProjectFields();
-        else if (available.length === 1) { this.form.controls.projectId.setValue(available[0].id); this.loadProjectFields(); }
+        else {
+          this.form.controls.projectId.setValue(available.length === 1 ? available[0].id : '');
+          this.loadProjectFields();
+        }
       },
       error: error => this.error.set(error?.error?.message || 'Unable to load accessible projects.'),
     });
@@ -98,11 +98,33 @@ export class TicketCreateComponent implements OnInit {
   selectedProject(): ProjectCard | null { return this.projects().find(project => project.id === this.form.controls.projectId.value) || null; }
   typeLabel(type: string): string { return type.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, char => char.toUpperCase()); }
 
+  canAssign(): boolean {
+    return this.permissions.hasProjectPermission(this.form.controls.projectId.value, 'TICKET_ASSIGN');
+  }
+
   loadProjectFields(): void {
     const projectId = this.form.controls.projectId.value;
-    if (!projectId) { this.members.set([]); this.parentTickets.set([]); return; }
-    this.memberService.getMembers(projectId).subscribe({ next: response => this.members.set(response.data || []), error: error => this.error.set(error?.error?.message || 'Unable to load project members.') });
-    this.ticketService.getTickets({ projectId, page: 0, size: 100 }).subscribe({ next: response => this.parentTickets.set((response.data?.content || []).map(ticket => ({ id: ticket.id, ticketKey: ticket.ticketKey, title: ticket.title, type: ticket.type }))) });
+    this.form.patchValue({ assigneeUserId: '', parentTicketId: '' });
+    this.members.set([]);
+    this.parentTickets.set([]);
+    if (!this.permissions.hasProjectPermission(projectId, 'TICKET_CREATE')) return;
+    if (this.canAssign()) {
+      this.memberService.getMembers(projectId).subscribe({
+        next: response => {
+          if (this.form.controls.projectId.value === projectId) this.members.set(response.data || []);
+        },
+        error: error => this.error.set(error?.error?.message || 'Unable to load project members.'),
+      });
+    }
+    if (this.permissions.hasProjectPermission(projectId, 'TICKET_VIEW')) {
+      this.ticketService.getTickets({ projectId, page: 0, size: 100 }).subscribe({
+        next: response => {
+          if (this.form.controls.projectId.value === projectId) {
+            this.parentTickets.set((response.data?.content || []).map(({ id, ticketKey, title, type }) => ({ id, ticketKey, title, type })));
+          }
+        },
+      });
+    }
   }
 
   selectFiles(event: Event): void {
@@ -118,7 +140,7 @@ export class TicketCreateComponent implements OnInit {
   removeFile(file: File): void { this.files.update(files => files.filter(item => item !== file)); }
 
   submit(): void {
-    if (this.form.invalid || this.submitting()) { this.form.markAllAsTouched(); return; }
+    if (!this.permissions.hasProjectPermission(this.form.controls.projectId.value, 'TICKET_CREATE') || this.form.invalid || this.submitting()) { this.form.markAllAsTouched(); return; }
     this.submitting.set(true);
     this.error.set('');
     const value = this.form.getRawValue();
@@ -128,7 +150,7 @@ export class TicketCreateComponent implements OnInit {
       title: value.title,
       description: value.description || undefined,
       priority: value.priority ? value.priority as TicketPriority : undefined,
-      assigneeUserId: value.assigneeUserId || undefined,
+      assigneeUserId: this.canAssign() ? value.assigneeUserId || undefined : undefined,
       parentTicketId: value.parentTicketId || undefined,
       storyPoints: value.storyPoints === '' ? undefined : Number(value.storyPoints),
       dueDate: value.dueDate || undefined,

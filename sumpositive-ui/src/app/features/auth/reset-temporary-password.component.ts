@@ -24,7 +24,7 @@ const passwordPairValidator: ValidatorFn = (control: AbstractControl): Validatio
   template: `
     <main class="reset-page">
       <section class="reset-panel" aria-labelledby="reset-heading">
-        <header class="brand"><span class="mark">S+</span><span class="brand-name">SumPositive</span><span class="brand-divider"></span><span class="brand-product">Ticketing Tool</span></header>
+        <header class="brand"><img class="brand-logo" src="/assets/sumpositive-logo-v2-300x58-clean.png" alt="SumPositive, greater value by expertise"></header>
         <div class="reset-content">
           <div class="eyebrow">Account security</div>
           <h1 id="reset-heading">Change your temporary password</h1>
@@ -71,38 +71,37 @@ const passwordPairValidator: ValidatorFn = (control: AbstractControl): Validatio
       <aside class="security-aside" aria-hidden="true"><div class="aside-rule"></div><p>Protecting your account starts with a password only you know.</p><span>SUMPOSITIVE / SECURITY</span></aside>
     </main>`,
   styles: [`
-    :host{display:block;min-height:100vh;background:#f2f4f7;color:#141414}
-    .reset-page{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,32%);background:linear-gradient(112deg,#f6f7f8 0%,#edf1f4 65%,#e6ecef 100%)}
+    :host{display:block;min-height:100vh;background:var(--background-color);color:var(--text-primary)}
+    .reset-page{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,32%);background:var(--surface-color)}
     .reset-panel{min-width:0;padding:24px clamp(20px,5vw,72px);display:flex;flex-direction:column}
-    .brand{height:46px;display:flex;align-items:center;gap:10px}
-    .mark{display:grid;place-items:center;width:36px;height:36px;border-radius:7px;background:#3069a8;color:#fff;font-weight:800}
-    .brand-name{font-weight:750}.brand-divider{height:22px;border-left:1px solid #c6ced5;margin:0 3px}.brand-product{font-size:13px;color:#526071}
+    .brand{min-height:46px;display:flex;align-items:center;gap:10px}
+    .brand-logo{display:block;width:min(190px,48vw);height:auto;object-fit:contain}
     .reset-content{width:min(440px,100%);margin:auto auto; padding:46px 0}
-    .eyebrow{font-size:11px;letter-spacing:1px;text-transform:uppercase;font-weight:700;color:#18794e}
+    .eyebrow{font-size:11px;letter-spacing:1px;text-transform:uppercase;font-weight:700;color:var(--link-color)}
     h1{font-size:30px;line-height:1.2;margin:10px 0 12px;max-width:400px}
-    .intro{color:#526071;line-height:1.6;margin:0 0 26px}
+    .intro{color:var(--text-secondary);line-height:1.6;margin:0 0 26px}
     form{display:grid;gap:8px}
     label{font-size:13px;font-weight:700;margin-top:8px}
     .password-field{position:relative}
-    input{width:100%;height:46px;border:1px solid #cbd4dc;border-radius:5px;padding:0 68px 0 12px;background:#fff;color:#141414}
-    input:focus{outline:2px solid #3069a8;outline-offset:1px}
-    input[aria-invalid=true]{border-color:#c62828}
-    .visibility{position:absolute;right:5px;top:5px;height:36px;border:0;background:transparent;color:#3069a8;font-size:12px;font-weight:700;padding:0 10px}
-    .requirements{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin:2px 0 4px;padding:0;list-style:none;color:#687482;font-size:12px}
-    .requirements li:before{content:'·';font-weight:900;margin-right:6px;color:#9aa3ad}
-    .requirements li.met{color:#18794e}.requirements li.met:before{content:'✓';color:#18794e}
-    .field-error{font-size:12px;color:#a61b1b;margin:0 0 2px}
-    .primary{height:46px;margin-top:12px;border:0;border-radius:5px;background:#3069a8;color:#fff;font-weight:700}
+    input{width:100%;height:46px;border:1px solid var(--input-border-color);border-radius:var(--radius);padding:0 68px 0 12px;background:var(--primary-light);color:var(--text-primary)}
+    input:focus{outline:2px solid var(--accent-blue);outline-offset:1px}
+    input[aria-invalid=true]{border-color:var(--error-color)}
+    .visibility{position:absolute;right:5px;top:5px;height:36px;border:0;background:transparent;color:var(--primary-color);font-size:12px;font-weight:700;padding:0 10px}
+    .requirements{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin:2px 0 4px;padding:0;list-style:none;color:var(--text-secondary);font-size:12px}
+    .requirements li:before{content:'·';font-weight:900;margin-right:6px;color:var(--text-muted)}
+    .requirements li.met{color:var(--success-color)}.requirements li.met:before{content:'✓';color:var(--success-color)}
+    .field-error{font-size:12px;color:var(--error-color);margin:0 0 2px}
+    .primary{height:46px;margin-top:12px;border:0;border-radius:var(--radius);background:var(--primary-color);color:#fff;font-weight:700}
     .primary:disabled{opacity:.6;cursor:wait}
-    .logout{display:block;margin:18px auto 0;border:0;background:none;color:#526071;text-decoration:underline;text-underline-offset:3px;padding:8px}
-    .alert{padding:12px;border:1px solid #f1c8c8;border-radius:5px;background:#fff2f1;color:#a61b1b;margin-bottom:16px;font-size:13px}
-    .security-aside{background:#172c35;color:#f5f7f6;display:flex;flex-direction:column;justify-content:center;padding:clamp(24px,5vw,68px);position:relative;overflow:hidden}
-    .security-aside:after{content:'';position:absolute;inset:auto -12% -10% 12%;height:54%;border:1px solid #4f7271;border-radius:50% 50% 0 0;opacity:.5}
-    .aside-rule{width:42px;border-top:3px solid #69b49c;margin-bottom:24px}
+    .logout{display:block;margin:18px auto 0;border:0;background:none;color:var(--text-secondary);text-decoration:underline;text-underline-offset:3px;padding:8px}
+    .alert{padding:12px;border:1px solid var(--error-border);border-radius:var(--radius);background:var(--error-bg);color:var(--error-color);margin-bottom:16px;font-size:13px}
+    .security-aside{background:var(--navy-gradient);color:var(--text-on-dark);display:flex;flex-direction:column;justify-content:center;padding:clamp(24px,5vw,68px);position:relative;overflow:hidden}
+    .security-aside:after{content:'';position:absolute;inset:auto -12% -10% 12%;height:54%;border:1px solid var(--accent-blue);border-radius:50% 50% 0 0;opacity:.5}
+    .aside-rule{width:42px;border-top:3px solid var(--accent-blue);margin-bottom:24px}
     .security-aside p{max-width:250px;font-size:23px;line-height:1.35;margin:0}
-    .security-aside span{position:absolute;bottom:28px;font-size:10px;letter-spacing:1px;color:#a9bfba}
+    .security-aside span{position:absolute;bottom:28px;font-size:10px;letter-spacing:1px;color:var(--text-on-dark-muted)}
     @media(max-width:760px){.reset-page{grid-template-columns:1fr}.reset-panel{min-height:100vh;padding:18px 22px}.reset-content{padding:50px 0;margin:auto}.security-aside{display:none}h1{font-size:26px}}
-    @media(max-width:380px){.requirements{grid-template-columns:1fr}.brand-product{display:none}}
+    @media(max-width:380px){.requirements{grid-template-columns:1fr}.brand-logo{width:min(160px,48vw)}}
   `]
 })
 export class ResetTemporaryPasswordComponent {

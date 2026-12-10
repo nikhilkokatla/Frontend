@@ -9,8 +9,8 @@ import { AuthStore } from '../../core/services/auth-store.service';
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, RouterLink],
   template: `
-    <main class="page"><section class="panel">
-      <a class="brand" routerLink="/login"><span>S+</span><strong>SumPositive</strong></a>
+    <main class="page" [class.account-page]="mode === 'change'"><section class="panel">
+      <a class="brand" routerLink="/login"><img src="/assets/sumpositive-logo-v2-300x58-clean.png" alt="SumPositive, greater value by expertise"></a>
       <div class="eyebrow">Account security</div><h1>{{heading}}</h1>
       @if(message()){<div class="notice success" role="status">{{message()}}</div>}
       @if(error()){<div class="notice error" role="alert">{{error()}}</div>}
@@ -27,7 +27,7 @@ import { AuthStore } from '../../core/services/auth-store.service';
       <a class="back" routerLink="/login">Back to sign in</a>
     </section></main>`,
   styles: [`
-    :host{display:block;min-height:100vh;background:#f2f4f7;color:#141414}.page{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(120deg,#edf2f2,#f8f8f6 60%,#e8efeb)}.panel{width:min(440px,100%);background:#fff;border:1px solid #dce2eb;border-radius:7px;padding:30px}.brand{display:flex;align-items:center;gap:10px;margin-bottom:28px;color:inherit;text-decoration:none}.brand span{display:grid;place-items:center;width:36px;height:36px;background:#3069a8;border-radius:5px;color:#fff;font-weight:800}.eyebrow{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#18794e;font-weight:700}h1{font-size:25px;margin:8px 0 18px}form{display:grid;gap:14px}label{display:grid;gap:7px;font-size:13px;font-weight:650}input{height:44px;border:1px solid #cbd4dc;border-radius:5px;padding:0 10px}label small{font-size:11px;color:#526071;font-weight:400}.primary{height:44px;border:0;border-radius:5px;background:#3069a8;color:#fff;font-weight:700}.primary:disabled{opacity:.55}.back{display:block;text-align:center;margin-top:18px}.notice{padding:12px;border-radius:5px;margin:12px 0;font-size:13px}.success{background:#e7f5ed;color:#18794e}.error{background:#fdeaea;color:#a61b1b}.dev-token{display:grid;gap:8px;padding:12px;border:1px solid #e6d9bb;background:#fffaf0;border-radius:5px;font-size:12px}.dev-token code{overflow-wrap:anywhere;padding:8px;background:#fff}.dev-token a{font-size:12px}@media(max-width:480px){.panel{padding:22px}}
+    :host{display:block;color:var(--text-primary)}.page{min-height:100vh;display:grid;place-items:center;padding:20px;background:var(--navy-gradient)}.account-page{min-height:0;place-items:start center;padding:0;background:transparent}.panel{width:min(440px,100%);background:var(--surface-color);border:1px solid var(--border-color);border-radius:7px;padding:30px}.brand{display:flex;align-items:center;gap:10px;margin-bottom:28px;color:inherit;text-decoration:none}.brand img{display:block;width:min(160px,52vw);height:auto;object-fit:contain}.brand span{padding-left:10px;border-left:1px solid var(--border-color);font-size:12px;font-weight:700}.eyebrow{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--link-color);font-weight:700}h1{font-size:25px;margin:8px 0 18px}form{display:grid;gap:14px}label{display:grid;gap:7px;font-size:13px;font-weight:650}input{height:44px;border:1px solid var(--input-border-color);border-radius:var(--radius);padding:0 10px;background:var(--primary-light)}label small{font-size:11px;color:var(--text-secondary);font-weight:400}.primary{height:44px;border:0;border-radius:var(--radius);background:var(--primary-color);color:#fff;font-weight:700}.primary:disabled{opacity:.55}.back{display:block;text-align:center;margin-top:18px}.notice{padding:12px;border-radius:var(--radius);margin:12px 0;font-size:13px}.success{background:var(--success-bg);color:var(--success-color)}.error{background:var(--error-bg);color:var(--error-color)}.dev-token{display:grid;gap:8px;padding:12px;border:1px solid var(--warning-border);background:var(--warning-bg);border-radius:var(--radius);font-size:12px}.dev-token code{overflow-wrap:anywhere;padding:8px;background:var(--surface-color)}.dev-token a{font-size:12px}@media(max-width:480px){.panel{padding:22px}.brand{gap:7px}.brand img{width:min(140px,48vw)}.brand span{padding-left:7px}}
   `]
 })
 export class PasswordComponent {
@@ -46,10 +46,10 @@ export class PasswordComponent {
     this.buttonLabel = this.mode === 'forgot' ? 'Send reset instructions' : this.mode === 'change' ? 'Change password' : 'Reset password';
     this.resetToken.set(route.snapshot.queryParamMap.get('token') || '');
     this.form = fb.nonNullable.group({
-      email: ['', [Validators.required, Validators.email]],
-      token: [this.resetToken(), Validators.required],
-      currentPassword: ['', Validators.required],
-      newPassword: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(100)]],
+      email: [{ value: '', disabled: this.mode !== 'forgot' }, [Validators.required, Validators.email]],
+      token: [{ value: this.resetToken(), disabled: this.mode !== 'reset' }, Validators.required],
+      currentPassword: [{ value: '', disabled: this.mode !== 'change' }, Validators.required],
+      newPassword: [{ value: '', disabled: this.mode === 'forgot' }, [Validators.required, Validators.minLength(8), Validators.maxLength(100)]],
     });
   }
 

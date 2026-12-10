@@ -11,52 +11,37 @@ import { AuthStore } from '../../core/services/auth-store.service';
   template: `
     <main class="login-page">
       <section class="story">
-        <div class="brand"><span>S+</span><strong>SumPositive</strong></div>
-        <div class="story-copy"><h1>Ticketing Tool</h1><p>One organized workspace for projects, support requests and team operations.</p><ul><li>Track work and service requests</li><li>Stay aligned across teams</li><li>Keep every action accountable</li></ul></div>
+        <div class="brand"><img class="brand-lockup" src="/assets/sumpositive-wordmark-v2-300x58.png" alt="SumPositive, greater value by expertise"><img class="brand-mark" src="/assets/sumpositive-logo-v2-300x58-clean.png" alt=""></div>
+        <div class="story-copy">
+          <p class="eyebrow">Ticket management, made simple</p>
+          <h1>Keep every task moving forward.</h1>
+          <p class="story-description">Bring your team's work together, track progress, and deliver with confidence.</p>
+          <ul>
+            <li><span class="check" aria-hidden="true">✓</span>One clear view of every ticket</li>
+            <li><span class="check" aria-hidden="true">✓</span>Simple team assignment</li>
+            <li><span class="check" aria-hidden="true">✓</span>Progress that everyone can follow</li>
+          </ul>
+        </div>
+        <p class="story-footer">SumPositive <span>·</span> Workspace</p>
       </section>
       <section class="panel">
         <div class="card">
-          <div class="sum-logo"><span>S+</span><strong>SumPositive</strong></div>
-          <h2>Sign in</h2><p class="subtitle">Use your organization account</p>
+          <p class="eyebrow">Welcome back</p>
+          <h2>Sign in to your workspace</h2>
+          <p class="subtitle">Use your work email and password to continue.</p>
           @if (passwordChanged()) { <div class="success" role="status">Your password has been changed. Sign in with your new password.</div> }
-          @if (error()) { <div class="alert">{{ error() }}</div> }
+          @if (error()) { <div class="alert" role="alert">{{ error() }}</div> }
           <form [formGroup]="form" (ngSubmit)="submit()">
-            <label>Email address<input type="email" formControlName="email" autocomplete="email" placeholder="name@company.com"></label>
-            <label>Password<div class="password"><input [type]="showPassword() ? 'text' : 'password'" formControlName="password" autocomplete="current-password" placeholder="Enter password"><button type="button" (click)="showPassword.set(!showPassword())">{{showPassword()?'Hide':'Show'}}</button></div></label>
+            <label>Work email<input type="email" formControlName="email" autocomplete="email" placeholder="name@company.com"></label>
+            <div class="password-field"><label for="login-password">Password</label><div class="password"><input id="login-password" [type]="showPassword() ? 'text' : 'password'" formControlName="password" autocomplete="current-password" placeholder="Enter password"><button type="button" (click)="showPassword.set(!showPassword())">{{showPassword()?'Hide':'Show'}}</button></div></div>
             <button class="primary" [disabled]="form.invalid || loading()" type="submit">{{loading()?'Signing in...':'Sign in'}}</button>
           </form>
-          <a routerLink="/forgot-password">Forgot password?</a>
+          <a class="forgot-link" routerLink="/forgot-password">Forgot password?</a>
+          <p class="security-note">Protected workspace · Secure JWT authentication</p>
         </div>
       </section>
     </main>`,
-  styles: [`
-    .login-page{min-height:100vh;display:grid;grid-template-columns:minmax(280px,42%) 1fr;background:#fff}
-    .story{background:#121212;color:#fff;padding:36px 48px;display:flex;flex-direction:column}
-    .brand,.sum-logo{display:flex;align-items:center;gap:10px}
-    .brand span,.sum-logo span{display:grid;place-items:center;width:38px;height:38px;border-radius:8px;background:#3069a8;color:#fff;font-weight:800}
-    .story-copy{margin:auto 0;width:min(440px,100%)}
-    .story-copy h1{font-size:46px;margin:0 0 18px}
-    .story-copy p{font-size:18px;line-height:1.6;color:#d7d7d7}
-    .story-copy ul{list-style:none;padding:0;margin-top:28px}
-    .story-copy li{margin:12px 0}
-    .story-copy li:before{content:'✓';color:#77a8df;margin-right:10px}
-    .panel{display:grid;place-items:center;padding:40px}
-    .card{width:min(390px,100%)}
-    .sum-logo{justify-content:center;margin-bottom:42px}
-    .card h2{font-size:28px;margin:0}
-    .subtitle{color:#526071;margin:8px 0 28px}
-    .card form{display:grid;gap:18px}
-    .card label{display:grid;gap:8px;font-size:13px;font-weight:700}
-    .card input{height:46px;width:100%;border:1px solid #ccd4df;border-radius:7px;padding:0 12px}
-    .password{position:relative}
-    .password button{position:absolute;right:8px;top:8px;height:30px;border:0;background:transparent;color:#3069a8}
-    .primary{height:46px;border:0;border-radius:7px;background:#3069a8;color:#fff;font-weight:700}
-    .primary:disabled{opacity:.55}
-    .card>a{display:block;text-align:center;margin-top:18px}
-    .alert{padding:12px;border-radius:7px;background:#fdeaea;color:#a61b1b;margin-bottom:16px}
-    .success{padding:12px;border-radius:7px;background:#e7f5ed;color:#18794e;margin-bottom:16px}
-    @media(max-width:760px){.login-page{grid-template-columns:1fr}.story{min-height:220px;padding:24px}.story-copy{margin:32px 0}.story-copy h1{font-size:34px}.story-copy p,.story-copy ul{display:none}.panel{padding:36px 20px}}
-  `]
+  styleUrl: './login.component.scss'
 })
 export class LoginComponent {
   readonly showPassword = signal(false);

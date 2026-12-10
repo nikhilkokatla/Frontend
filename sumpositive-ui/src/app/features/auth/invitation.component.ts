@@ -11,7 +11,7 @@ import { InvitationService } from '../../core/services/api-services';
   template: `
     <main class="page">
       <section class="panel">
-        <a class="brand" routerLink="/login"><span>S+</span><strong>SumPositive</strong></a>
+        <a class="brand" routerLink="/login"><img src="/assets/sumpositive-logo-v2-300x58-clean.png" alt="SumPositive, greater value by expertise"></a>
         @if (mode === 'accept') {
           <div class="eyebrow">Organization invitation</div>
           <h1>Accept your invitation</h1>
@@ -37,19 +37,19 @@ import { InvitationService } from '../../core/services/api-services';
       </section>
     </main>`,
   styles: [`
-    :host{display:block;min-height:100vh;background:#f2f4f7;color:#141414}
-    .page{min-height:100vh;display:grid;place-items:center;padding:24px;background:linear-gradient(115deg,#eef2f4,#f7f8f8 58%,#e8efeb)}
-    .panel{width:min(460px,100%);background:#fff;border:1px solid #dce2eb;border-radius:8px;padding:32px}
+    :host{display:block;min-height:100vh;background:var(--background-color);color:var(--text-primary)}
+    .page{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--navy-gradient)}
+    .panel{width:min(460px,100%);background:var(--surface-color);border:1px solid var(--border-color);border-radius:8px;padding:32px}
     .brand{display:flex;align-items:center;gap:10px;margin-bottom:32px;text-decoration:none;color:inherit}
-    .brand span{display:grid;place-items:center;width:36px;height:36px;border-radius:6px;background:#3069a8;color:#fff;font-weight:800}
-    .eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#18794e;font-weight:700}
-    h1{font-size:26px;margin:9px 0}.panel p{line-height:1.55;color:#526071;margin:0 0 22px}
+    .brand img{display:block;width:min(160px,52vw);height:auto;object-fit:contain}
+    .eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--link-color);font-weight:700}
+    h1{font-size:26px;margin:9px 0}.panel p{line-height:1.55;color:var(--text-secondary);margin:0 0 22px}
     form{display:grid;gap:14px}label{display:grid;gap:7px;font-size:13px;font-weight:700}
-    input{height:44px;border:1px solid #cbd4dc;border-radius:5px;padding:0 11px}input:focus{outline:2px solid #3069a8;outline-offset:1px}
-    .optional{font-size:11px;font-weight:400;color:#697784}
-    button{height:44px;border:0;border-radius:5px;background:#3069a8;color:#fff;font-weight:700;margin-top:8px;padding:0 16px}button:disabled{opacity:.55}
-    .back{display:block;text-align:center;margin-top:20px}.notice{padding:12px;border-radius:5px;margin:14px 0;font-size:13px}.success{background:#e7f5ed;color:#18794e}.error{background:#fdeaea;color:#a61b1b}
-    @media(max-width:480px){.panel{padding:24px}.page{padding:14px}}
+    input{height:44px;border:1px solid var(--input-border-color);border-radius:var(--radius);padding:0 11px;background:var(--primary-light)}input:focus{outline:2px solid var(--accent-blue);outline-offset:1px}
+    .optional{font-size:11px;font-weight:400;color:var(--text-secondary)}
+    button{height:44px;border:0;border-radius:var(--radius);background:var(--primary-color);color:#fff;font-weight:700;margin-top:8px;padding:0 16px}button:disabled{opacity:.55}
+    .back{display:block;text-align:center;margin-top:20px}.notice{padding:12px;border-radius:var(--radius);margin:14px 0;font-size:13px}.success{background:var(--success-bg);color:var(--success-color)}.error{background:var(--error-bg);color:var(--error-color)}
+    @media(max-width:480px){.panel{padding:24px}.page{padding:14px}.brand img{width:min(160px,48vw)}}
   `]
 })
 export class InvitationComponent {

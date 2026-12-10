@@ -1,9 +1,9 @@
 import { Component, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { finalize } from 'rxjs';
-import { EffectivePermissions, PermissionCatalogItem, RoleEntry, RoleMatrix } from '../../core/models/access-control.model';
+import { PermissionCatalogItem, RoleEntry, RoleMatrix } from '../../core/models/access-control.model';
 import { AccessControlService } from '../../core/services/api-services';
-import { AuthStore } from '../../core/services/auth-store.service';
+import { PermissionStore } from '../../core/services/permission-store.service';
 
 @Component({
   standalone: true,
@@ -20,34 +20,32 @@ import { AuthStore } from '../../core/services/auth-store.service';
           @if (selectedRole(); as role) {
             <div class="role-heading"><div><div class="eyebrow">{{role.systemDefault ? 'System role' : 'Organization role'}}</div><h2>{{role.roleName}}</h2><p>{{role.description}}</p></div><span>{{role.grantedPermissionCodes.length}} permissions</span></div>
             @if(role.roleCode==='ORG_ADMIN'){<div class="notice info">The backend does not allow restricting the Organization Admin role.</div>}
-            @for(group of permissionGroups();track group.name){<section class="permission-group"><h3>{{group.name}}</h3>@for(permission of group.permissions;track permission.code){<label class="permission-row"><input type="checkbox" [checked]="selectedPermissions().has(permission.code)" [disabled]="role.roleCode==='ORG_ADMIN' || saving()" (change)="togglePermission(permission.code,$any($event.target).checked)"><span><strong>{{permission.name}}</strong><small>{{permission.code}} · {{permission.description}}</small></span></label>}</section>}
-            @if(role.roleCode!=='ORG_ADMIN'){<div class="actions"><button class="primary" type="button" [disabled]="saving() || selectedPermissions().size===0" (click)="savePermissions()">{{saving()?'Saving...':'Save permissions'}}</button></div>}
+            @for(group of permissionGroups();track group.name){<section class="permission-group"><h3>{{group.name}}</h3>@for(permission of group.permissions;track permission.code){<label class="permission-row"><input type="checkbox" [checked]="selectedPermissions().has(permission.code)" [disabled]="role.roleCode==='ORG_ADMIN' || !permissions.hasOrganizationPermission('ORG_MANAGE_ROLES') || saving()" (change)="togglePermission(permission.code,$any($event.target).checked)"><span><strong>{{permission.name}}</strong><small>{{permission.code}} · {{permission.description}}</small></span></label>}</section>}
+            @if(role.roleCode!=='ORG_ADMIN' && permissions.hasOrganizationPermission('ORG_MANAGE_ROLES')){<div class="actions"><button class="primary" type="button" [disabled]="saving() || selectedPermissions().size===0" (click)="savePermissions()">{{saving()?'Saving...':'Save permissions'}}</button></div>}
           } @else { <p class="muted">No organization roles are available.</p> }
         </section>
       </div>
-      @if (effective(); as access) { <section class="effective"><div><div class="eyebrow">Current account</div><h2>{{access.fullName}}</h2><p>{{access.organizationRole || 'No organization role'}} · {{access.organizationPermissions.length}} organization permissions</p></div><div class="effective-codes">@for(code of access.organizationPermissions;track code){<span>{{code}}</span>}@empty{<span>No organization permissions</span>}</div></section> }
+      @if (permissions.effective(); as access) { <section class="effective"><div><div class="eyebrow">Current account</div><h2>{{access.fullName}}</h2><p>{{access.organizationRole || 'No organization role'}} · {{access.organizationPermissions.length}} organization permissions</p></div><div class="effective-codes">@for(code of access.organizationPermissions;track code){<span>{{code}}</span>}@empty{<span>No organization permissions</span>}</div></section> }
     </section>`,
   styles: [`
-    .page header{margin-bottom:20px}.page nav{font-size:12px;color:#526071}h1{font-size:26px;margin:6px 0}.layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:24px}.role-list{border-right:1px solid #dce2eb;padding-right:16px}.role-list h2,.role-detail h2,.effective h2{font-size:16px;margin:0 0 12px}.role-list button{display:grid;gap:4px;width:100%;text-align:left;padding:11px 10px;margin-bottom:4px;border:0;border-left:3px solid transparent;background:transparent;color:#263a42}.role-list button.active{border-left-color:#18794e;background:#edf3f0}.role-list small,.permission-row small{font-size:11px;color:#526071}.role-heading{display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:16px;border-bottom:1px solid #dce2eb}.role-heading h2{margin:4px 0}.role-heading p,.effective p{margin:0;color:#526071;font-size:13px}.role-heading>span{font-size:12px;color:#526071}.eyebrow{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#18794e;font-weight:700}.permission-group{padding:15px 0;border-bottom:1px solid #dce2eb}.permission-group h3{margin:0 0 8px;font-size:13px}.permission-row{display:flex;align-items:flex-start;gap:10px;padding:8px 2px}.permission-row input{margin-top:3px;accent-color:#18794e}.permission-row span{display:grid;gap:3px}.permission-row strong{font-size:13px}.actions{display:flex;justify-content:flex-end;margin-top:16px}.primary{height:40px;padding:0 16px;border:0;border-radius:5px;background:#3069a8;color:#fff;font-weight:700}.primary:disabled{opacity:.55}.notice{padding:12px;border-radius:5px;margin:12px 0;font-size:13px}.info{background:#edf3f0;color:#244a40}.error{background:#fdeaea;color:#a61b1b}.success{background:#e7f5ed;color:#18794e}.muted{color:#526071}.effective{margin-top:28px;padding-top:20px;border-top:1px solid #dce2eb}.effective-codes{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.effective-codes span{font-size:11px;color:#24534a;border:1px solid #cbd9d3;padding:5px 7px;border-radius:4px}
-    @media(max-width:760px){.layout{grid-template-columns:1fr}.role-list{border-right:0;border-bottom:1px solid #dce2eb;padding:0 0 12px}.role-list button{display:inline-grid;width:auto;margin-right:6px}.role-heading{gap:12px}}
+    .page header{margin-bottom:20px}.page nav{font-size:12px;color:var(--text-secondary)}h1{font-size:26px;margin:6px 0}.layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:24px}.role-list{border-right:1px solid var(--border-color);padding-right:16px}.role-list h2,.role-detail h2,.effective h2{font-size:16px;margin:0 0 12px}.role-list button{display:grid;gap:4px;width:100%;text-align:left;padding:11px 10px;margin-bottom:4px;border:0;border-left:3px solid transparent;background:transparent;color:var(--text-secondary)}.role-list button.active{border-left-color:var(--success-color);background:var(--success-bg)}.role-list small,.permission-row small{font-size:11px;color:var(--text-secondary)}.role-heading{display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:16px;border-bottom:1px solid var(--border-color)}.role-heading h2{margin:4px 0}.role-heading p,.effective p{margin:0;color:var(--text-secondary);font-size:13px}.role-heading>span{font-size:12px;color:var(--text-secondary)}.eyebrow{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--success-color);font-weight:700}.permission-group{padding:15px 0;border-bottom:1px solid var(--border-color)}.permission-group h3{margin:0 0 8px;font-size:13px}.permission-row{display:flex;align-items:flex-start;gap:10px;padding:8px 2px}.permission-row input{margin-top:3px;accent-color:var(--success-color)}.permission-row span{display:grid;gap:3px}.permission-row strong{font-size:13px}.actions{display:flex;justify-content:flex-end;margin-top:16px}.primary{height:40px;padding:0 16px;border:0;border-radius:var(--radius);background:var(--primary-color);color:#fff;font-weight:700}.primary:disabled{opacity:.55}.notice{padding:12px;border-radius:var(--radius);margin:12px 0;font-size:13px}.info{background:var(--success-bg);color:var(--success-color)}.error{background:var(--error-bg);color:var(--error-color)}.success{background:var(--success-bg);color:var(--success-color)}.muted{color:var(--text-secondary)}.effective{margin-top:28px;padding-top:20px;border-top:1px solid var(--border-color)}.effective-codes{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.effective-codes span{font-size:11px;color:var(--success-color);border:1px solid var(--success-border);padding:5px 7px;border-radius:4px}
+    @media(max-width:760px){.layout{grid-template-columns:1fr}.role-list{border-right:0;border-bottom:1px solid var(--border-color);padding:0 0 12px}.role-list button{display:inline-grid;width:auto;margin-right:6px}.role-heading{gap:12px}}
   `]
 })
 export class RolesComponent implements OnInit {
   readonly matrix = signal<RoleMatrix | null>(null);
   readonly selectedRoleCode = signal('');
   readonly selectedPermissions = signal<Set<string>>(new Set());
-  readonly effective = signal<EffectivePermissions | null>(null);
   readonly loading = signal(false);
   readonly saving = signal(false);
   readonly error = signal('');
   readonly notice = signal('');
 
-  constructor(private accessControl: AccessControlService, private auth: AuthStore) {}
+  constructor(private accessControl: AccessControlService, readonly permissions: PermissionStore) {}
 
   ngOnInit(): void {
     this.load();
-    const userId = this.auth.session()?.userId;
-    if (userId) this.accessControl.getEffectivePermissions(userId).subscribe({ next: response => this.effective.set(response.data) });
+
   }
 
   selectedRole(): RoleEntry | null {
@@ -99,7 +97,12 @@ export class RolesComponent implements OnInit {
     this.accessControl.updateOrgRolePermissions(role.roleCode, { permissions: [...this.selectedPermissions()] })
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
-        next: response => { this.matrix.set(response.data); this.notice.set(`${role.roleName} permissions saved.`); this.selectRole(response.data.roles.find(item => item.roleCode === role.roleCode) || role); },
+        next: response => {
+          this.matrix.set(response.data);
+          this.notice.set(`${role.roleName} permissions saved.`);
+          this.selectRole(response.data.roles.find(item => item.roleCode === role.roleCode) || role);
+          this.permissions.reload().subscribe({ error: () => this.error.set('Unable to refresh effective permissions.') });
+        },
         error: error => this.error.set(error?.error?.message || 'Unable to save role permissions.'),
       });
   }

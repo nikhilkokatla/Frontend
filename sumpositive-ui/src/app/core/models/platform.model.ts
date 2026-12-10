@@ -13,3 +13,11 @@ export interface PlatformAuditSummary {
   activeTemplatesCount: number;
   recentOnboardings: RecentOrganizationOnboarding[];
 }
+
+export interface PlatformDefaults {
+  defaultTicketPrefix: string;
+  defaultSupportPrefix: string;
+  defaultMaxAttachmentMb: number;
+  defaultSupportSlaHours: number;
+  defaultTimezone: string;
+}

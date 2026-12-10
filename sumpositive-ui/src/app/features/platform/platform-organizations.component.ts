@@ -1,3 +1,4 @@
+import { PermissionStore } from '../../core/services/permission-store.service';
 import { Component, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
@@ -26,9 +27,9 @@ interface PlatformAuditSummary {
   imports: [CommonModule, ReactiveFormsModule],
   template: `
     <section class="page">
-      <header><div><nav>Platform / Organizations</nav><h1>Organizations</h1></div><button class="primary" type="button" (click)="showCreate.set(!showCreate())">{{showCreate()?'Close':'Create organization'}}</button></header>
+      <header><div><nav>Platform / Organizations</nav><h1>Organizations</h1></div>@if (canCreate()) { <button class="primary" type="button" (click)="showCreate.set(!showCreate())">{{showCreate()?'Close':'Create organization'}}</button> }</header>
 
-      @if (showCreate()) {
+      @if (canCreate() && showCreate()) {
         <form class="create-panel" [formGroup]="form" (ngSubmit)="submit()">
           <h2>Create organization</h2>
           <div class="fields">
@@ -63,7 +64,7 @@ interface PlatformAuditSummary {
         </div>
       </section>
     </section>`,
-  styles:[`.page header{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:18px}.page header nav{font-size:12px;color:#526071}.page h1{margin:6px 0}.primary{height:40px;border:0;border-radius:7px;background:#3069a8;color:#fff;padding:0 16px}.create-panel,.table-panel{background:#fff;border:1px solid #dce2eb;border-radius:10px;padding:18px;margin-bottom:16px}.create-panel h2,.table-panel h2{margin:0 0 14px;font-size:16px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:16px}.fields label{display:grid;gap:8px;font-size:13px;font-weight:700}.fields input,.fields textarea{width:100%;border:1px solid #dce2eb;border-radius:7px;padding:10px}.fields input{height:44px}.fields .field-error{font-size:12px;font-weight:400;color:#c62828}.wide{grid-column:1/-1}.actions{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}.actions button{height:40px;border-radius:7px;padding:0 16px}.secondary{border:1px solid #dce2eb;background:#fff}.success,.error{margin-top:12px;padding:12px;border-radius:7px}.success{background:#e7f5ed;color:#18794e}.error{background:#fdeaea;color:#c62828}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}.stats article{background:#fff;border:1px solid #dce2eb;border-radius:10px;padding:18px;display:grid}.stats span{font-size:13px;color:#526071}.stats strong{font-size:28px;margin-top:8px}.table{border:1px solid #edf0f4;border-radius:8px;overflow:hidden}.thead,.tr{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;align-items:center}.thead{height:44px;padding:0 12px;background:#f8f9fb;font-size:12px;color:#526071}.tr{min-height:64px;padding:10px 12px;border-top:1px solid #edf0f4}.tr b{color:#3069a8}.empty{padding:32px;text-align:center;color:#526071}@media(max-width:900px){.stats{grid-template-columns:repeat(2,1fr)}}@media(max-width:700px){.fields{grid-template-columns:1fr}.table{overflow-x:auto}.thead,.tr{min-width:720px}.stats{grid-template-columns:1fr}}`]
+  styles:[`.page header{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:18px}.page header nav{font-size:12px;color:var(--text-secondary)}.page h1{margin:6px 0}.primary{height:40px;border:0;border-radius:var(--radius);background:var(--primary-color);color:#fff;padding:0 16px}.create-panel,.table-panel{background:var(--surface-color);border:1px solid var(--border-color);border-radius:10px;padding:18px;margin-bottom:16px}.create-panel h2,.table-panel h2{margin:0 0 14px;font-size:16px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:16px}.fields label{display:grid;gap:8px;font-size:13px;font-weight:700}.fields input,.fields textarea{width:100%;border:1px solid var(--border-color);border-radius:var(--radius);padding:10px}.fields input{height:44px}.fields .field-error{font-size:12px;font-weight:400;color:var(--error-color)}.wide{grid-column:1/-1}.actions{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}.actions button{height:40px;border-radius:var(--radius);padding:0 16px}.secondary{border:1px solid var(--border-color);background:var(--surface-color)}.success,.error{margin-top:12px;padding:12px;border-radius:var(--radius)}.success{background:var(--success-bg);color:var(--success-color)}.error{background:var(--error-bg);color:var(--error-color)}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}.stats article{background:var(--surface-color);border:1px solid var(--border-color);border-radius:10px;padding:18px;display:grid}.stats span{font-size:13px;color:var(--text-secondary)}.stats strong{font-size:28px;margin-top:8px}.table{border:1px solid var(--surface-muted);border-radius:var(--radius);overflow:hidden}.thead,.tr{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;align-items:center}.thead{height:44px;padding:0 12px;background:var(--surface-muted);font-size:12px;color:var(--text-secondary)}.tr{min-height:64px;padding:10px 12px;border-top:1px solid var(--surface-muted)}.tr b{color:var(--link-color)}.empty{padding:32px;text-align:center;color:var(--text-secondary)}@media(max-width:900px){.stats{grid-template-columns:repeat(2,1fr)}}@media(max-width:700px){.fields{grid-template-columns:1fr}.table{overflow-x:auto}.thead,.tr{min-width:720px}.stats{grid-template-columns:1fr}}`]
 })
 export class PlatformOrganizationsComponent implements OnInit {
   readonly showCreate = signal(false);
@@ -74,7 +75,7 @@ export class PlatformOrganizationsComponent implements OnInit {
   readonly organizations = signal<OnboardingItem[]>([]);
   readonly form;
 
-  constructor(fb: FormBuilder, private platform: PlatformService, route: ActivatedRoute) {
+  constructor(fb: FormBuilder, private platform: PlatformService, route: ActivatedRoute, private permissions: PermissionStore) {
     this.showCreate.set(route.snapshot.url.some(segment => segment.path === 'create'));
     this.form = fb.nonNullable.group({
       organizationName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(120)]],
@@ -87,7 +88,10 @@ export class PlatformOrganizationsComponent implements OnInit {
 
   ngOnInit(): void { this.load(); }
 
+  canCreate(): boolean { return this.permissions.hasPlatformPermission('PLATFORM_ONBOARD_ORG'); }
+
   load(): void {
+    if (!this.permissions.hasPlatformPermission('PLATFORM_VIEW_AUDIT')) return;
     this.platform.getAuditSummary().subscribe({
       next: response => {
         const summary = response.data as PlatformAuditSummary;
@@ -99,7 +103,7 @@ export class PlatformOrganizationsComponent implements OnInit {
   }
 
   submit(): void {
-    if (this.form.invalid || this.submitting()) return;
+    if (!this.canCreate() || this.form.invalid || this.submitting()) return;
     this.submitting.set(true);
     this.message.set('');
     this.error.set('');

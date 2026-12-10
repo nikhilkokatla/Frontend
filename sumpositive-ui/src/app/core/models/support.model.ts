@@ -43,6 +43,8 @@ export interface SupportRequestDetail extends SupportRequestSummary {
   closedAt: string | null;
 }
 
+export interface AddSupportCommentRequest { body: string; internalNote: boolean; }
+export interface UpdateSupportStatusRequest { status: SupportStatus; note?: string; }
 export interface AssignSupportAgentRequest { agentUserId: string | null; }
 export interface ResolveSupportRequest { resolutionNotes: string; rootCauseCategory?: string; }
 export interface SupportQueueMetrics {
