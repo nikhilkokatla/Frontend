@@ -24,7 +24,8 @@ describe('AuditComponent', () => {
   it('loads paginated records and applies the backend filters', () => {
     const fixture = createPage();
     const http = TestBed.inject(HttpTestingController);
-    http.expectOne(request => request.url === '/api/v1/audit-logs' && request.params.get('page') === '0')
+    http.expectOne(request => request.url === '/api/v1/audit-logs' &&
+      request.params.get('page') === '0' && request.params.keys().sort().join(',') === 'page,size')
       .flush({ data: { content: [record], totalPages: 2 } });
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Project Manager');
@@ -46,6 +47,46 @@ describe('AuditComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('OPEN');
     expect(fixture.nativeElement.textContent).toContain('CLOSED');
+    http.verify();
+  });
+
+  it('distinguishes an empty organization from an unexpected API response', () => {
+    const fixture = createPage();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(request => request.url === '/api/v1/audit-logs')
+      .flush({ data: { content: [], totalPages: 0 } });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('No activity has been recorded for this organization.');
+
+    fixture.componentInstance.filters.patchValue({ search: 'TEST-1' });
+    fixture.componentInstance.reset();
+    http.expectOne(request => request.url === '/api/v1/audit-logs' && !request.params.has('search'))
+      .flush({ data: {} });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role=alert]').textContent).toContain('unexpected response');
+    expect(fixture.nativeElement.textContent).not.toContain('No activity has been recorded');
+    http.verify();
+  });
+
+  it('refreshes the unfiltered first page and displays an HTTP failure', () => {
+    const fixture = createPage();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(request => request.url === '/api/v1/audit-logs')
+      .flush({ data: { content: [], totalPages: 0 } });
+    fixture.componentInstance.filters.patchValue({ action: 'CREATED' });
+    fixture.componentInstance.search();
+    http.expectOne(request => request.params.get('action') === 'CREATED')
+      .flush({ data: { content: [], totalPages: 0 } });
+    fixture.detectChanges();
+
+    const refresh = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+      .find(button => button.textContent.trim() === 'Refresh');
+    refresh?.click();
+    http.expectOne(request => request.url === '/api/v1/audit-logs' &&
+      request.params.get('page') === '0' && !request.params.has('action'))
+      .flush({ message: 'Audit service unavailable' }, { status: 503, statusText: 'Service Unavailable' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role=alert]').textContent).toContain('Audit service unavailable');
     http.verify();
   });
 });

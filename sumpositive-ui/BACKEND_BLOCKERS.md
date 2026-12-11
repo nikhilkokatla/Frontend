@@ -1,0 +1,6 @@
+﻿# Backend blockers for department and team management
+
+- **Remove Team.** The team controller exposes list, detail, create, update, and member add/remove. It has no team deletion endpoint. The frontend therefore exposes no team deletion action.
+- **Atomic employee team transfer.** The team API exposes individual member addition and removal. It cannot commit both in one transaction. The frontend adds the destination first, then removes the selected source. If the second call fails, the UI reports the partial result and reloads the employee. Other team memberships are untouched.
+- **Audit event granularity.** A team department move is recorded as a team update by the backend, without source and destination department fields. A team membership transfer produces the backend's separate member-added and member-removed records. Department transfers generate department membership records through the user update service. The frontend uses the existing Activity & Audit API.
+- **Department membership model.** Employees have one department ID. Adding an employee from another department moves that assignment. A null department ID clears the assignment. Department membership management uses the user profile API and requires `ORG_MANAGE_USERS`.
