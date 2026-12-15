@@ -18,7 +18,7 @@ interface ParentOption { id: string; ticketKey: string; title: string; type: Tic
     <section class="page">
       <header><nav><a routerLink="/projects">Projects</a> / {{selectedProject()?.projectKey || 'Tickets'}} / Create</nav><h1>Create ticket</h1></header>
       @if (error()) { <div class="notice error" role="alert">{{ error() }}</div> }
-      @if (createdTicketId()) { <div class="notice success" role="status">Ticket created. <a [routerLink]="['/tickets',createdTicketId()]">Open ticket</a></div> }
+      @if (createdTicketId()) { <div class="notice success" role="status">Ticket created. @if(canViewCreatedTicket()){<a [routerLink]="['/tickets',createdTicketId()]">Open ticket</a>}@else{<span>You do not have permission to view ticket details.</span>}</div> }
       <form [formGroup]="form" (ngSubmit)="submit()">
         <section class="section"><h2>Work item details</h2><div class="fields">
           <label>Project<select formControlName="projectId" (change)="loadProjectFields()"><option value="">Select accessible project</option>@for(project of projects();track project.id){<option [value]="project.id">{{project.projectKey}} · {{project.name}}</option>}</select></label>
@@ -102,6 +102,10 @@ export class TicketCreateComponent implements OnInit {
     return this.permissions.hasProjectPermission(this.form.controls.projectId.value, 'TICKET_ASSIGN');
   }
 
+  canViewCreatedTicket(): boolean {
+    return this.permissions.hasProjectPermission(this.form.controls.projectId.value, 'TICKET_VIEW');
+  }
+
   loadProjectFields(): void {
     const projectId = this.form.controls.projectId.value;
     this.form.patchValue({ assigneeUserId: '', parentTicketId: '' });
@@ -167,7 +171,10 @@ export class TicketCreateComponent implements OnInit {
   }
 
   private uploadNext(ticketId: string, index: number): void {
-    if (index >= this.files().length) { void this.router.navigate(['/tickets', ticketId]); return; }
+    if (index >= this.files().length) {
+      if (this.canViewCreatedTicket()) void this.router.navigate(['/tickets', ticketId]);
+      return;
+    }
     this.collaboration.uploadAttachment(ticketId, this.files()[index]).subscribe({
       next: () => this.uploadNext(ticketId, index + 1),
       error: error => this.error.set(`Ticket created, but attachment upload failed: ${error?.error?.message || 'Upload error'}`),

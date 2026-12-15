@@ -1,8 +1,9 @@
-import { Component, signal } from '@angular/core';
+import { Component, computed, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink, RouterLinkActive, RouterOutlet, Router } from '@angular/router';
 import { AuthStore } from '../../core/services/auth-store.service';
 import { PermissionStore } from '../../core/services/permission-store.service';
+import { catchError, of } from 'rxjs';
 
 @Component({
   standalone: true,
@@ -23,6 +24,13 @@ import { PermissionStore } from '../../core/services/permission-store.service';
             <b>Workspace</b>
             <a routerLink="/my-work" routerLinkActive="active" ariaCurrentWhenActive="page"><span class="nav-icon" aria-hidden="true">◷</span>My work</a>
             @if (permissions.canAccessProjects()) { <a routerLink="/projects" routerLinkActive="active" ariaCurrentWhenActive="page"><span class="nav-icon" aria-hidden="true">▦</span>Projects</a> }
+            @if (permissions.activeProject(); as active) {
+              <b class="active-project-nav-title">{{active.projectKey}} workspace</b>
+              @if (permissions.hasProjectPermission(active.projectId, 'PROJECT_VIEW')) { <a [routerLink]="['/projects',active.projectId]" routerLinkActive="active" [routerLinkActiveOptions]="{exact:true}" ariaCurrentWhenActive="page"><span class="nav-icon" aria-hidden="true">⌂</span>Project dashboard</a> }
+              @if (permissions.hasProjectPermission(active.projectId, 'TICKET_VIEW')) { <a [routerLink]="['/projects',active.projectId,'tickets']" routerLinkActive="active" ariaCurrentWhenActive="page"><span class="nav-icon" aria-hidden="true">▤</span>Project tickets</a> }
+              @if (permissions.hasProjectPermission(active.projectId, 'PROJECT_MANAGE_MEMBERS')) { <a [routerLink]="['/projects',active.projectId,'members']" routerLinkActive="active" ariaCurrentWhenActive="page"><span class="nav-icon" aria-hidden="true">♙</span>Project members</a> }
+              @if (permissions.hasProjectPermission(active.projectId, 'PROJECT_EDIT_SETTINGS')) { <a [routerLink]="['/projects',active.projectId,'settings']" routerLinkActive="active" ariaCurrentWhenActive="page"><span class="nav-icon" aria-hidden="true">⚙</span>Project settings</a> }
+            }
             @if (permissions.hasAnyProjectPermission('TICKET_VIEW')) { <a routerLink="/tickets" routerLinkActive="active" ariaCurrentWhenActive="page"><span class="nav-icon" aria-hidden="true">▤</span>Tickets</a> }
             @if (permissions.canAccessSupport()) { <a routerLink="/it-support" routerLinkActive="active" ariaCurrentWhenActive="page"><span class="nav-icon" aria-hidden="true">✳</span>IT Support</a> }
           }
@@ -44,19 +52,77 @@ import { PermissionStore } from '../../core/services/permission-store.service';
           <a class="header-brand" [routerLink]="isPlatformAdmin()?'/platform/organizations':'/my-work'"><img src="/assets/sumpositive-logo-v2-300x58-clean.png" alt="SumPositive, greater value by expertise"></a>
           @if (!isPlatformAdmin()) { <div class="search"><span aria-hidden="true">⌕</span><input aria-label="Search workspace" placeholder="Search tickets, projects, users..."></div> }
           <button type="button" class="profile" aria-label="Account menu" [attr.aria-expanded]="profileOpen()" (click)="profileOpen.set(!profileOpen())"><span class="avatar">{{initials()}}</span><span><strong>{{auth.session()?.fullName}}</strong><small>{{headerRole()}}</small></span></button>
-          @if(profileOpen()){<div class="profile-menu" (click)="profileOpen.set(false)"><a routerLink="/profile">My profile</a><a routerLink="/change-password">Change password</a><button (click)="logout()">Logout</button></div>}
+          @if(profileOpen()){
+            <div class="profile-menu">
+              <div class="profile-identity"><strong>{{auth.session()?.fullName}}</strong><small>{{auth.session()?.email}}</small></div>
+              @if(permissions.activeProject(); as active){<div class="active-project"><span>Active project</span><strong>{{active.projectName}}</strong><small>{{active.projectKey}} · {{roleLabel(active.assignedRoleCode)}}</small></div>}
+              <a routerLink="/profile" (click)="profileOpen.set(false)">My Profile</a>
+              @if(!isPlatformAdmin() && (projectMemberships().length || organizationRole())){
+                <button class="switch-trigger" type="button" [attr.aria-expanded]="switchProjectsOpen()" (click)="switchProjectsOpen.set(!switchProjectsOpen())">Switch Project / Role <span aria-hidden="true">⌄</span></button>
+                @if(switchProjectsOpen()){
+                  <div class="project-options" aria-label="Your project memberships">
+                    @if(organizationRole(); as orgRole){
+                      <button type="button" class="project-option" [class.current]="!permissions.activeProject()" [disabled]="switching()" (click)="switchOrganizationRole()">
+                        <span class="project-icon" aria-hidden="true">▤</span><span class="project-label"><strong>Organization</strong><small>Organization · {{roleLabel(orgRole)}}</small></span>
+                        @if(!permissions.activeProject()){<span class="active-indicator" aria-label="Active organization role">✓</span>}
+                      </button>
+                    }
+                    @for(project of projectMemberships(); track project.projectId){
+                      <button type="button" class="project-option" [class.current]="permissions.activeProject()?.projectId === project.projectId" [disabled]="switching()" (click)="switchProject(project.projectId)">
+                        <span class="project-icon" aria-hidden="true">▦</span><span class="project-label"><strong>{{project.projectName}}</strong><small>{{project.projectKey}} · {{roleLabel(project.projectRole)}}</small></span>
+                        @if(permissions.activeProject()?.projectId === project.projectId){<span class="active-indicator" aria-label="Active project">✓</span>}
+                      </button>
+                    }
+                  </div>
+                }
+              }
+              @if(switchError()){<p class="switch-error" role="alert">{{switchError()}}</p>}
+              <a routerLink="/change-password" (click)="profileOpen.set(false)">Change Password</a>
+              <button type="button" (click)="logout()">Logout</button>
+            </div>
+          }
         </header>
         <main><router-outlet /></main>
       </section>
     </div>`,
   styleUrl: './main-layout.component.scss'
 })
-export class MainLayoutComponent {
+export class MainLayoutComponent implements OnInit {
   readonly sidebarOpen = signal(false);
   readonly profileOpen = signal(false);
+  readonly switchProjectsOpen = signal(false);
+  readonly switching = signal(false);
+  readonly switchError = signal('');
+  readonly projectMemberships = computed(() => Object.values(this.permissions.projectRoles()));
+  readonly organizationRole = computed(() => this.auth.session()?.orgRole || null);
   constructor(readonly auth: AuthStore, readonly permissions: PermissionStore, private router: Router) {}
+  ngOnInit(): void {
+    this.permissions.restoreActiveProject().pipe(catchError(() => of(null))).subscribe();
+  }
   initials(): string { const name = this.auth.session()?.fullName ?? 'User'; return name.split(' ').map(part => part[0]).slice(0, 2).join('').toUpperCase(); }
-  headerRole(): string { const roles = Object.values(this.permissions.projectRoles()); return roles[0]?.projectRole || this.auth.session()?.orgRole || 'User'; }
+  headerRole(): string { return this.permissions.activeProject()?.assignedRoleCode || this.auth.session()?.orgRole || 'User'; }
+  roleLabel(role: string): string { return role.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, char => char.toUpperCase()); }
   isPlatformAdmin(): boolean { return this.permissions.platformSuperAdmin(); }
-  logout(): void { this.permissions.clear(); this.auth.clearSession(); void this.router.navigate(['/login']); }
+  switchOrganizationRole(): void {
+    this.permissions.clearActiveProject();
+    this.profileOpen.set(false);
+    this.switchProjectsOpen.set(false);
+    void this.router.navigate(['/my-work']);
+  }
+  switchProject(projectId: string): void {
+    if (this.switching()) return;
+    this.switching.set(true);
+    this.switchError.set('');
+    this.permissions.activateProject(projectId).pipe(catchError(error => {
+      this.switchError.set(error?.message || 'Unable to switch project.');
+      return of(null);
+    })).subscribe(context => {
+      this.switching.set(false);
+      if (!context) return;
+      this.profileOpen.set(false);
+      this.switchProjectsOpen.set(false);
+      void this.router.navigate(['/projects', context.projectId]);
+    });
+  }
+  logout(): void { this.permissions.clearActiveProject(); this.permissions.clear(); this.auth.clearSession(); void this.router.navigate(['/login']); }
 }

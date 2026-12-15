@@ -24,7 +24,7 @@ interface AgentOption { id: string; fullName: string; email: string; }
         <div class="layout">
           <main>
             <section class="section"><div class="badges"><strong>{{item.requestNumber}}</strong><span>{{item.status.replaceAll('_',' ')}}</span><span>{{item.priority}}</span>@if(item.slaBreached){<span class="breach">SLA breached</span>}</div><p class="description">{{item.description}}</p><div class="details"><div><small>Category</small><strong>{{item.category}}</strong></div><div><small>Requester</small><strong>{{item.requester.fullName}}</strong><span>{{item.requester.email}}</span></div><div><small>Assigned agent</small><strong>{{item.assignedAgent?.fullName || 'Unassigned'}}</strong></div><div><small>Affected department</small><strong>{{item.affectedDepartmentName || 'Not specified'}}</strong></div><div><small>Created</small><strong>{{item.createdAt|date:'medium'}}</strong></div><div><small>SLA due</small><strong>{{item.slaDueAt ? (item.slaDueAt|date:'medium') : 'Not set'}}</strong></div>@if(item.assetTag){<div><small>Asset tag</small><strong>{{item.assetTag}}</strong></div>}</div></section>
-            @if(item.linkedTicket){<section class="section"><h2>Linked project ticket</h2><a [routerLink]="['/tickets',item.linkedTicket.id]">{{item.linkedTicket.ticketKey}} · {{item.linkedTicket.title}}</a><span class="muted">{{item.linkedTicket.projectKey}} / {{item.linkedTicket.status}}</span></section>}
+            @if(item.linkedTicket && canViewLinkedTicket(item)){<section class="section"><h2>Linked project ticket</h2><a [routerLink]="['/tickets',item.linkedTicket.id]">{{item.linkedTicket.ticketKey}} · {{item.linkedTicket.title}}</a><span class="muted">{{item.linkedTicket.projectKey}} / {{item.linkedTicket.status}}</span></section>}
             @if(item.resolutionNotes){<section class="section"><h2>Resolution</h2><p>{{item.resolutionNotes}}</p>@if(item.rootCauseCategory){<small>Root cause: {{item.rootCauseCategory}}</small>}</section>}
             <section class="section"><h2>Conversation</h2>@for(comment of item.comments;track comment.id){<article class="comment"><div><strong>{{comment.authorFullName}}</strong>@if(comment.internalNote){<span class="internal">Internal note</span>}<time>{{comment.createdAt|date:'medium'}}</time></div><p>{{comment.body}}</p></article>}@empty{<p class="muted">No comments have been recorded.</p>}@if (item.status !== 'CLOSED') {
               <form [formGroup]="commentForm" (ngSubmit)="postComment()">
@@ -110,6 +110,9 @@ export class SupportDetailComponent implements OnInit {
   canClose(item: SupportRequestDetail): boolean {
     return item.status === 'RESOLVED' && (this.permissions.hasOrganizationPermission('SUPPORT_WORK_QUEUE') ||
       item.requester.id === this.permissions.effective()?.userId);
+  }
+  canViewLinkedTicket(item: SupportRequestDetail): boolean {
+    return !!item.linkedTicket && this.permissions.hasProjectPermission(item.linkedTicket.projectId, 'TICKET_VIEW');
   }
   canAssign(): boolean { return this.permissions.hasOrganizationPermission('SUPPORT_ASSIGN_AGENT'); }
   canResolve(): boolean { return this.permissions.hasOrganizationPermission('SUPPORT_RESOLVE_CLOSE'); }

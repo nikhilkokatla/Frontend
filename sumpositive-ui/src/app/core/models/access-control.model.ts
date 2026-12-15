@@ -34,6 +34,7 @@ export interface EffectivePermissions {
     projectKey: string;
     projectName: string;
     projectRole: string;
+    roleId?: string | null;
     effectiveProjectPermissions: string[];
   }>;
 }

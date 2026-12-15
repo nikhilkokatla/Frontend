@@ -65,8 +65,23 @@ export const ticketCreateGuard: CanActivateFn = route => {
 };
 
 export const projectPermissionGuard = (...required: string[]): CanActivateFn => route => {
+  const auth = inject(AuthStore);
+  const permissions = inject(PermissionStore);
+  const router = inject(Router);
   const projectId = route.paramMap.get('projectId');
-  return authorize(store => !!projectId && required.every(permission => store.hasProjectPermission(projectId, permission)));
+  if (!auth.isAuthenticated()) return router.createUrlTree(['/login']);
+  const denied = router.createUrlTree(['/access-denied']);
+  return permissions.ensureLoaded().pipe(
+    map(() => {
+      if (projectId && required.every(permission => permissions.hasProjectPermission(projectId, permission))) return true;
+      const currentProject = projectId ? permissions.projectRoles()[projectId] : undefined;
+      const fallback = currentProject && permissions.hasProjectPermission(projectId!, 'PROJECT_VIEW')
+        ? currentProject
+        : Object.values(permissions.projectRoles()).find(project => permissions.hasProjectPermission(project.projectId, 'PROJECT_VIEW'));
+      return fallback ? router.createUrlTree(['/projects', fallback.projectId]) : denied;
+    }),
+    catchError(() => of(denied)),
+  );
 };
 
 export const ticketPermissionGuard = (permission: string): CanActivateFn => route => {

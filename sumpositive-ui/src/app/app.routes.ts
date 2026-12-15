@@ -13,7 +13,7 @@ export const routes: Routes = [
     children: [
       { path: 'change-password', loadComponent: () => import('./features/auth/password.component').then(m => m.PasswordComponent), data: { mode: 'change' } },
       { path: 'my-work', loadComponent: () => import('./features/dashboard/dashboard.component').then(m => m.DashboardComponent) },
-      { path: 'projects', canActivate: [projectsGuard], loadComponent: () => import('./features/shared/workspace-list.component').then(m => m.WorkspaceListComponent), data: { title: 'Projects' } },
+      { path: 'projects', canActivate: [projectsGuard], loadComponent: () => import('./features/projects/projects-list.component').then(m => m.ProjectsListComponent) },
       { path: 'projects/create', canActivate: [projectCreateGuard], loadComponent: () => import('./features/projects/project-create.component').then(m => m.ProjectCreateComponent) },
       { path: 'projects/:projectId', canActivate: [projectPermissionGuard('PROJECT_VIEW')], loadComponent: () => import('./features/projects/project-detail.component').then(m => m.ProjectDetailComponent) },
       { path: 'projects/:projectId/settings', canActivate: [projectPermissionGuard('PROJECT_EDIT_SETTINGS')], loadComponent: () => import('./features/projects/project-settings.component').then(m => m.ProjectSettingsComponent) },

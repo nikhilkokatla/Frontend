@@ -20,10 +20,10 @@ interface RecentActivity { id:string; ticketId:string; actorFullName:string; act
   imports:[CommonModule,RouterLink],
   template:`
     <section class="page">
-      <header><nav>Workspace / My Work</nav><h1>My Work</h1></header>
+      <header><nav>@if(permissions.activeProject(); as active){ {{active.projectName}} / My Work }@else{ Workspace / My Work }</nav><h1>My Work</h1></header>
       @if(error()){<div class="alert">{{error()}}</div>}
       @if(data(); as work){
-        @if (canViewTickets() && work.focusTickets.length === authorizedTickets().length && work.myProjects.every(project => permissions.hasProjectPermission(project.projectId, 'TICKET_VIEW'))) {
+        @if (!inProjectContext() && canViewTickets() && authorizedTickets().length > 0) {
         <div class="kpis">
           <article><span>Assigned to me</span><strong>{{work.kpis.totalAssignedOpenTickets}}</strong></article>
           <article><span>In progress</span><strong>{{work.kpis.inProgressTickets}}</strong></article>
@@ -32,13 +32,12 @@ interface RecentActivity { id:string; ticketId:string; actorFullName:string; act
         </div>
 
         }
-        @if (permissions.canCreateProject()) { <a routerLink="/projects/create">Create Project</a> }
         <div class="dashboard-grid">
-          @if (canViewTickets() || permissions.hasAnyProjectPermission('TICKET_CREATE')) {
+          @if (canViewTickets() || canCreateTickets()) {
           <section class="tickets-panel panel">
             <div class="panel-heading">
               <h2>My Tickets</h2>
-              @if (permissions.hasAnyProjectPermission('TICKET_CREATE')) { <a class="primary-action" routerLink="/tickets/create">New ticket</a> }
+              @if (canCreateTickets()) { <a class="primary-action" routerLink="/tickets/create" [queryParams]="ticketCreateQueryParams()">New ticket</a> }
             </div>
             <div class="filters">
               @for (option of filters; track option) { <button type="button" [class.selected]="filter()===option" (click)="filter.set(option)">{{option}}</button> }
@@ -57,7 +56,7 @@ interface RecentActivity { id:string; ticketId:string; actorFullName:string; act
 
           }
           <aside class="right-column">
-            @if (permissions.canAccessSupport()) {
+            @if (!inProjectContext() && permissions.canAccessSupport()) {
             <section class="panel">
               <div class="panel-heading"><h2>My IT Support Requests</h2>@if (permissions.hasOrganizationPermission('SUPPORT_SUBMIT_REQUEST')) { <a class="text-action" routerLink="/it-support/create">Raise IT request</a> }</div>
               @for (request of work.openSupportRequests; track request.id) {
@@ -95,6 +94,11 @@ export class DashboardComponent implements OnInit {
   readonly filter = signal('All');
   readonly recentActivity = signal<RecentActivity[]>([]);
   readonly filters = ['All','Due this week','High priority'];
+  readonly inProjectContext = computed(() => this.permissions.activeProject() !== null);
+  readonly ticketCreateQueryParams = computed(() => {
+    const projectId = this.permissions.activeProject()?.projectId;
+    return projectId ? { projectId } : {};
+  });
 
   constructor(private dashboard:DashboardService, private collaboration:TicketCollaborationService, readonly permissions:PermissionStore) {}
 
@@ -109,9 +113,24 @@ export class DashboardComponent implements OnInit {
     });
   }
 
-  readonly canViewTickets = computed(() => this.permissions.hasAnyProjectPermission('TICKET_VIEW'));
-  readonly authorizedTickets = computed(() => (this.data()?.focusTickets ?? []).filter(ticket =>
-    this.permissions.hasProjectPermission(ticket.projectId, 'TICKET_VIEW')));
+  readonly canViewTickets = computed(() => {
+    const projectId = this.permissions.activeProject()?.projectId;
+    return projectId
+      ? this.permissions.hasProjectPermission(projectId, 'TICKET_VIEW')
+      : this.permissions.hasAnyProjectPermission('TICKET_VIEW');
+  });
+  readonly canCreateTickets = computed(() => {
+    const projectId = this.permissions.activeProject()?.projectId;
+    return projectId
+      ? this.permissions.hasProjectPermission(projectId, 'TICKET_CREATE')
+      : this.permissions.hasAnyProjectPermission('TICKET_CREATE');
+  });
+  readonly authorizedTickets = computed(() => {
+    const activeProjectId = this.permissions.activeProject()?.projectId;
+    return (this.data()?.focusTickets ?? []).filter(ticket =>
+      (!activeProjectId || ticket.projectId === activeProjectId) &&
+      this.permissions.hasProjectPermission(ticket.projectId, 'TICKET_VIEW'));
+  });
 
   readonly filteredTickets = computed(() => {
     const tickets = this.authorizedTickets();

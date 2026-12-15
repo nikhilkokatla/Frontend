@@ -27,7 +27,7 @@ const dateRangeValidator: ValidatorFn = (control: AbstractControl): ValidationEr
         <section class="section"><h2>Project details</h2><div class="fields">
           <label>Project name<input formControlName="name" maxlength="120" autocomplete="off"></label>
           <label>Project key<input formControlName="projectKey" maxlength="10" autocapitalize="characters" (input)="normalizeKey($event)" placeholder="e.g. NORTHWIND"><small>2–10 uppercase letters or numbers; must start with a letter.</small>@if(form.controls.projectKey.touched && form.controls.projectKey.invalid){<small class="field-error">Use 2–10 uppercase alphanumeric characters starting with a letter.</small>}</label>
-          <label>Project template<select formControlName="templateId"><option value="">No template</option>@for(template of templates();track template.id){<option [value]="template.id">{{template.name}} · {{template.templateCode}}</option>}</select></label>
+          <label>Project template<select formControlName="templateId" (change)="onTemplateChange()"><option value="">No template</option>@for(template of templates();track template.id){<option [value]="template.id">{{template.name}} · {{template.templateCode}}</option>}</select></label>
           <label>Department<select formControlName="departmentId"><option value="">No department</option>@for(department of departments();track department.id){<option [value]="department.id">{{department.name}}</option>}</select></label>
           <label class="wide">Description<textarea formControlName="description" maxlength="1000" rows="4"></textarea></label>
           <label>Project lead<select formControlName="leadUserId"><option value="">Select an active organization user</option>@for(user of activeUsers();track user.id){<option [value]="user.id">{{user.fullName}} · {{user.email}}</option>}</select><small>The project lead is made a Project Admin if no other Project Admin is included.</small></label>
@@ -54,10 +54,10 @@ export class ProjectCreateComponent implements OnInit {
   readonly activeUsers = signal<UserOption[]>([]);
   readonly initialMembers = signal<ProjectMemberRequest[]>([]);
   readonly memberUserId = signal('');
-  readonly memberRole = signal<ProjectRole>('DEVELOPER');
+  readonly memberRole = signal<Exclude<ProjectRole, 'STAKEHOLDER'>>('DEVELOPER');
   readonly submitting = signal(false);
   readonly error = signal('');
-  readonly projectRoles: ProjectRole[] = ['PROJECT_ADMIN', 'PROJECT_MANAGER', 'SCRUM_MASTER', 'PRODUCT_OWNER', 'BUSINESS_ANALYST', 'TECHNICAL_LEAD', 'DEVELOPER', 'QA_ENGINEER', 'DEVOPS_ENGINEER', 'RELEASE_MANAGER', 'UI_UX_DESIGNER', 'TECHNICAL_REVIEWER', 'VIEWER', 'STAKEHOLDER'];
+  readonly projectRoles: ProjectRole[] = ['PROJECT_ADMIN', 'PROJECT_MANAGER', 'SCRUM_MASTER', 'PRODUCT_OWNER', 'BUSINESS_ANALYST', 'TECHNICAL_LEAD', 'DEVELOPER', 'QA_ENGINEER', 'DEVOPS_ENGINEER', 'RELEASE_MANAGER', 'UI_UX_DESIGNER', 'TECHNICAL_REVIEWER', 'VIEWER'];
   readonly form;
 
   constructor(
@@ -83,7 +83,14 @@ export class ProjectCreateComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.platform.getTemplates().subscribe({ next: response => this.templates.set(response.data || []), error: error => this.error.set(error?.error?.message || 'Unable to load project templates.') });
+    this.platform.getTemplates().subscribe({
+      next: response => {
+        this.templates.set(response.data || []);
+        const templateId = this.form.controls.templateId.value;
+        if (!templateId) this.memberRole.set('DEVELOPER');
+      },
+      error: error => this.error.set(error?.error?.message || 'Unable to load project templates.')
+    });
     this.departmentsApi.getDepartments().subscribe({ next: response => this.departments.set(response.data || []) });
     this.usersApi.getUsers({ status: 'ACTIVE', size: 100, sort: 'fullName,asc' }).subscribe({ next: response => this.activeUsers.set(response.data?.content || []) });
   }
@@ -97,7 +104,8 @@ export class ProjectCreateComponent implements OnInit {
 
   availableMembers(): UserOption[] {
     const selected = new Set(this.initialMembers().map(member => member.userId));
-    return this.activeUsers().filter(user => !selected.has(user.id));
+    const leadUserId = this.form.controls.leadUserId.value;
+    return this.activeUsers().filter(user => !selected.has(user.id) && user.id !== leadUserId);
   }
 
   userName(userId: string): string {
@@ -109,12 +117,25 @@ export class ProjectCreateComponent implements OnInit {
 
   addInitialMember(): void {
     const userId = this.memberUserId();
-    if (!userId || this.initialMembers().some(member => member.userId === userId)) return;
+    if (!userId || userId === this.form.controls.leadUserId.value || this.initialMembers().some(member => member.userId === userId)) return;
     this.initialMembers.update(members => [...members, { userId, projectRole: this.memberRole() }]);
     this.memberUserId.set('');
   }
 
   removeInitialMember(userId: string): void { this.initialMembers.update(members => members.filter(member => member.userId !== userId)); }
+
+  onTemplateChange(): void {
+    const template = this.templates().find(item => item.id === this.form.controls.templateId.value);
+    if (!template?.defaultRoles?.length) {
+      this.memberRole.set('DEVELOPER');
+      return;
+    }
+    const eligibleRoles = template.defaultRoles.filter(
+      (role): role is Exclude<ProjectRole, 'STAKEHOLDER'> => role !== 'STAKEHOLDER'
+    );
+    this.projectRoles.splice(0, this.projectRoles.length, ...eligibleRoles);
+    if (!eligibleRoles.includes(this.memberRole())) this.memberRole.set(eligibleRoles[0] || 'DEVELOPER');
+  }
 
   submit(): void {
     if (!this.permissions.canCreateProject() || this.form.invalid || this.submitting()) {
@@ -131,7 +152,7 @@ export class ProjectCreateComponent implements OnInit {
       templateId: value.templateId || undefined,
       startDate: value.startDate || undefined,
       targetEndDate: value.targetEndDate || undefined,
-      initialMembers: this.initialMembers(),
+      initialMembers: this.initialMembers().filter(member => member.userId !== value.leadUserId),
     };
     this.projects.create(request).pipe(finalize(() => this.submitting.set(false))).subscribe({
       next: response => {

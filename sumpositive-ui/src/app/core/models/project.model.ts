@@ -39,6 +39,7 @@ export interface ProjectMember {
   userId: string;
   fullName: string;
   email: string;
+  orgRole?: string | null;
   jobTitle: string | null;
   departmentName: string | null;
   userStatus: string;

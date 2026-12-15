@@ -38,7 +38,7 @@ const allowedTransitions: Record<TicketStatus, TicketStatus[]> = {
               <button class="secondary" type="button" (click)="editingCommentId.set(null)">Cancel</button>
               } @else {
                 <p>{{comment.body}}</p>
-                @if (isCommentAuthor(comment.authorId)) { <button class="secondary" type="button" (click)="editComment(comment.id, comment.body)">Edit comment</button> }
+                @if (canEditComment(comment.authorId)) { <button class="secondary" type="button" (click)="editComment(comment.id, comment.body)">Edit comment</button> }
                 @if (canDeleteComment(comment.authorId)) { <button class="danger" type="button" [disabled]="saving()" (click)="deleteComment(comment.id, comment.authorId)">Delete comment</button> }
               }</article>}@empty{<p class="muted">No comments yet.</p>}@if(hasPermission('TICKET_VIEW')){<label class="comment-box"><span>Add a comment</span><textarea [(ngModel)]="commentText" maxlength="10000" rows="3"></textarea></label><button class="primary" type="button" [disabled]="!commentText.trim() || saving()" (click)="addComment()">Add comment</button>}</section>
             <section class="section"><div class="section-heading"><h2>Attachments</h2><span>{{attachments().length}}</span></div>@for(file of attachments();track file.id){<div class="file-row"><span>{{file.fileName}}</span><small>{{file.fileSizeBytes|number}} bytes · {{file.uploadedByFullName}}</small>@if(hasPermission('TICKET_EDIT')){<button class="danger" type="button" (click)="removeAttachment(file.id)">Remove</button>}</div>}@empty{<p class="muted">No attachments.</p>}@if(hasPermission('TICKET_VIEW')){<label class="file-upload">Upload attachment<input type="file" (change)="upload($event)"></label>}</section>
@@ -139,6 +139,14 @@ export class TicketDetailComponent implements OnInit {
     return this.hasPermission('TICKET_VIEW') && this.permission.effective()?.userId === authorId;
   }
 
+  canEditComment(authorId: string): boolean {
+    const ticket = this.ticket();
+    if (!ticket) return false;
+    return this.isCommentAuthor(authorId) ||
+      (this.permission.projectRoles()[ticket.projectId]?.projectRole === 'PROJECT_ADMIN' &&
+        this.hasPermission('TICKET_EDIT'));
+  }
+
   canDeleteComment(authorId: string): boolean {
     const ticket = this.ticket();
     return !!ticket && (this.isCommentAuthor(authorId) ||
@@ -153,7 +161,7 @@ export class TicketDetailComponent implements OnInit {
   saveComment(id: string): void {
     const comment = this.comments().find(item => item.id === id);
     const body = this.editedCommentText.trim();
-    if (!comment || !this.isCommentAuthor(comment.authorId) || !body || this.saving()) return;
+    if (!comment || !this.canEditComment(comment.authorId) || !body || this.saving()) return;
     this.saving.set(true);
     this.error.set('');
     this.collaboration.updateComment(this.ticketId, id, { body }).pipe(finalize(() => this.saving.set(false))).subscribe({

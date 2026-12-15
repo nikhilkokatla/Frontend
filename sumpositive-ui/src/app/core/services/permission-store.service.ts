@@ -1,12 +1,27 @@
 import { Injectable, computed, signal } from '@angular/core';
-import { Observable, map, of, tap, throwError } from 'rxjs';
+import { Observable, map, of, switchMap, tap, throwError } from 'rxjs';
 import { EffectivePermissions } from '../models/access-control.model';
 import { AccessControlService } from './api-services';
 import { AuthStore } from './auth-store.service';
 
+const ACTIVE_PROJECT_KEY = 'sumpositive_active_project_id';
+
+export interface ActiveProjectContext {
+  userId: string;
+  organizationId: string;
+  projectId: string;
+  projectName: string;
+  projectKey: string;
+  assignedRoleId: string | null;
+  assignedRoleCode: string;
+  effectiveProjectPermissions: string[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class PermissionStore {
   private readonly loaded = signal<EffectivePermissions | null>(null);
+  private activationSequence = 0;
+  readonly activeProject = signal<ActiveProjectContext | null>(null);
   readonly effective = computed(() => {
     const effective = this.loaded();
     const session = this.auth.session();
@@ -39,16 +54,97 @@ export class PermissionStore {
     );
   }
 
-  clear(): void { this.loaded.set(null); }
+  clear(): void { this.loaded.set(null); this.activeProject.set(null); }
+
+  clearActiveProject(): void {
+    this.activeProject.set(null);
+    localStorage.removeItem(ACTIVE_PROJECT_KEY);
+  }
 
   reload(): Observable<EffectivePermissions> {
     this.clear();
     return this.ensureLoaded();
   }
 
+  activateProject(projectId: string): Observable<ActiveProjectContext> {
+    const activationId = ++this.activationSequence;
+    const requestId = this.auth.session()?.userId;
+    const organizationId = this.auth.session()?.organizationId;
+    if (!requestId || !organizationId || !projectId) {
+      return throwError(() => new Error('An authenticated project membership is required.'));
+    }
+    this.activeProject.set(null);
+    return this.reload().pipe(
+      switchMap(permissions => this.resolveProject(projectId, permissions, requestId, organizationId, activationId)),
+    );
+  }
+
+  restoreActiveProject(): Observable<ActiveProjectContext | null> {
+    const restoreId = ++this.activationSequence;
+    const requestedProjectId = localStorage.getItem(ACTIVE_PROJECT_KEY);
+    return this.ensureLoaded().pipe(
+      switchMap(permissions => {
+        if (restoreId !== this.activationSequence) return of(null);
+        const fallbackId = Object.keys(permissions.projectRoles)[0];
+        const projectId = requestedProjectId && permissions.projectRoles[requestedProjectId]
+          ? requestedProjectId
+          : fallbackId;
+        if (!projectId) {
+          this.activeProject.set(null);
+          localStorage.removeItem(ACTIVE_PROJECT_KEY);
+          return of(null);
+        }
+        const session = this.auth.session();
+        if (!session?.userId || !session.organizationId) return of(null);
+        this.activeProject.set(null);
+        return this.resolveProject(projectId, permissions, session.userId, session.organizationId, restoreId);
+      }),
+    );
+  }
+
+  private resolveProject(
+    projectId: string,
+    permissions: EffectivePermissions,
+    userId: string,
+    organizationId: string,
+    activationId: number,
+  ): Observable<ActiveProjectContext> {
+    const membership = permissions.projectRoles[projectId];
+    if (!membership || membership.projectId !== projectId) {
+      return throwError(() => new Error('You are not a member of this project.'));
+    }
+    return this.access.getEffectivePermissions(userId, projectId).pipe(
+      map(({ data }) => {
+        const current = this.auth.session();
+        const assignedProject = data?.projectRoles?.[projectId];
+        if (!data || data.userId !== userId || data.organizationId !== organizationId ||
+            current?.userId !== userId || current.organizationId !== organizationId ||
+            assignedProject?.projectId !== projectId || assignedProject.projectRole !== membership.projectRole ||
+            !Array.isArray(assignedProject.effectiveProjectPermissions)) {
+          throw new Error('The project membership could not be validated. Refresh your project assignments and try again.');
+        }
+        if (activationId !== this.activationSequence) {
+          throw new Error('A newer project selection is being applied.');
+        }
+        const context: ActiveProjectContext = {
+          userId,
+          organizationId,
+          projectId,
+          projectName: assignedProject.projectName,
+          projectKey: assignedProject.projectKey,
+          assignedRoleId: assignedProject.roleId ?? null,
+          assignedRoleCode: assignedProject.projectRole,
+          effectiveProjectPermissions: [...assignedProject.effectiveProjectPermissions],
+        };
+        this.activeProject.set(context);
+        localStorage.setItem(ACTIVE_PROJECT_KEY, projectId);
+        return context;
+      }),
+    );
+  }
+
   canCreateProject(): boolean {
-    return this.hasOrganizationPermission('ORG_CREATE_PROJECT') &&
-      Object.entries(this.projectRoles()).some(([id, project]) => project.projectId === id && project.projectRole === 'PROJECT_ADMIN');
+    return !this.platformSuperAdmin() && this.hasOrganizationPermission('ORG_CREATE_PROJECT');
   }
 
   canAccessProjects(): boolean {
@@ -60,7 +156,7 @@ export class PermissionStore {
   }
 
   hasOrganizationPermission(permission: string): boolean {
-    return this.organizationPermissions().includes(permission);
+    return !this.activeProject() && this.organizationPermissions().includes(permission);
   }
 
   hasPlatformPermission(permission: string): boolean {
@@ -68,6 +164,10 @@ export class PermissionStore {
   }
 
   hasProjectPermission(projectId: string, permission: string): boolean {
+    const active = this.activeProject();
+    if (active?.projectId === projectId) {
+      return active.effectiveProjectPermissions.includes(permission);
+    }
     const project = this.projectRoles()[projectId];
     return project?.projectId === projectId && project.effectiveProjectPermissions.includes(permission);
   }
@@ -82,6 +182,7 @@ export class PermissionStore {
 
   hasAdministrationAccess(): boolean {
     if (this.platformSuperAdmin()) return true;
+    if (this.activeProject()) return false;
     return this.organizationPermissions().some(permission =>
       permission === 'ORG_EDIT_SETTINGS' ||
       permission === 'ORG_MANAGE_USERS' ||

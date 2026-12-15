@@ -46,6 +46,7 @@ describe('workspace permission guards', () => {
       provideHttpClient(), provideHttpClientTesting(),
       provideRouter([
         { path: 'projects/create', component: TestPage, canActivate: [projectCreateGuard] },
+        { path: 'projects/:projectId', component: TestPage, canActivate: [projectPermissionGuard('PROJECT_VIEW')] },
         { path: 'projects/:projectId/settings', component: TestPage, canActivate: [projectPermissionGuard('PROJECT_EDIT_SETTINGS')] },
         { path: 'tickets/create', component: TestPage, canActivate: [ticketCreateGuard] },
         { path: 'access-denied', component: TestPage },
@@ -56,15 +57,15 @@ describe('workspace permission guards', () => {
 
   afterEach(() => TestBed.inject(AuthStore).clearSession());
 
-  it('restores effective grants on direct navigation and admits an authorized Project Admin', async () => {
+  it('restores effective grants on direct navigation and admits an authorized organization user', async () => {
     expect(await navigate('/projects/create')).toBe('/projects/create');
   });
 
-  it('denies an Organization Admin without a Project Admin assignment', async () => {
-    expect(await navigate('/projects/create', { projectRoles: {} })).toBe('/access-denied');
+  it('allows project creation without any existing project membership', async () => {
+    expect(await navigate('/projects/create', { projectRoles: {} })).toBe('/projects/create');
   });
 
-  it('denies a Project Admin without an explicit creation grant', async () => {
+  it('denies an existing Project Admin without ORG_CREATE_PROJECT', async () => {
     expect(await navigate('/projects/create', { organizationPermissions: [] })).toBe('/access-denied');
   });
 
@@ -76,8 +77,12 @@ describe('workspace permission guards', () => {
     expect(await navigate('/projects/create', { organizationId: 'another-org' })).toBe('/access-denied');
   });
 
-  it('denies settings access using a grant from another project', async () => {
-    expect(await navigate('/projects/beta/settings')).toBe('/access-denied');
+  it('redirects a project member without settings permission to their authorized dashboard', async () => {
+    expect(await navigate('/projects/beta/settings')).toBe('/projects/beta');
+  });
+
+  it('redirects a removed project membership to another authorized project', async () => {
+    expect(await navigate('/projects/removed/settings')).toBe('/projects/alpha');
   });
 
   it('denies ticket creation using a grant from another project', async () => {
