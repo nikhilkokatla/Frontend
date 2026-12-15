@@ -9,7 +9,7 @@ import { AuditLog } from '../../core/models/audit.model';
 import { ProjectAnalytics } from '../../core/models/dashboard.model';
 import { ProjectDetail, ProjectMember, ProjectRole } from '../../core/models/project.model';
 import { TicketStatus } from '../../core/models/ticket.model';
-import { AuditService, DashboardService, PlatformService, ProjectMemberService, ProjectService, TicketService, UserService } from '../../core/services/api-services';
+import { AccessControlService, AuditService, DashboardService, PlatformService, ProjectMemberService, ProjectService, TicketService, UserService } from '../../core/services/api-services';
 import { PermissionStore } from '../../core/services/permission-store.service';
 
 interface TicketRow { id: string; ticketKey: string; title: string; type: string; status: TicketStatus; priority: string; assignee?: { id: string; fullName: string }; reporter?: { id: string; fullName: string }; dueDate?: string; createdAt?: string; updatedAt?: string; }
@@ -110,6 +110,7 @@ export class ProjectDetailComponent implements OnInit {
     private projects: ProjectService,
     private ticketService: TicketService,
     private memberService: ProjectMemberService,
+    private accessControl: AccessControlService,
     private userService: UserService,
     private audit: AuditService,
     private dashboard: DashboardService,
@@ -304,7 +305,7 @@ export class ProjectDetailComponent implements OnInit {
     const projectId = this.projectId;
     const requestVersion = this.projectRequestVersion;
     this.saving.set(true);
-    this.memberService.updateRole(projectId, member.userId, { projectRole }).pipe(finalize(() => { if (requestVersion === this.projectRequestVersion) this.saving.set(false); })).subscribe({
+    this.accessControl.assignProjectRole(projectId, { userId: member.userId, projectRole }).pipe(finalize(() => { if (requestVersion === this.projectRequestVersion) this.saving.set(false); })).subscribe({
       next: () => { if (requestVersion === this.projectRequestVersion) { this.notice.set('Project role updated.'); this.loadMembers(); } },
       error: error => { if (requestVersion === this.projectRequestVersion) { this.error.set(error?.error?.message || 'Unable to update project role.'); this.loadMembers(); } },
     });
@@ -314,7 +315,7 @@ export class ProjectDetailComponent implements OnInit {
     if (!this.canManageMembers() || !confirm(`Remove ${member.fullName} from this project?`)) return;
     const projectId = this.projectId;
     const requestVersion = this.projectRequestVersion;
-    this.memberService.removeMember(projectId, member.userId).subscribe({
+    this.accessControl.removeProjectMember(projectId, member.userId).subscribe({
       next: () => { if (requestVersion === this.projectRequestVersion) { this.notice.set('Project member removed.'); this.loadMembers(); } },
       error: error => { if (requestVersion === this.projectRequestVersion) this.error.set(error?.error?.message || 'Unable to remove this project member.'); },
     });
