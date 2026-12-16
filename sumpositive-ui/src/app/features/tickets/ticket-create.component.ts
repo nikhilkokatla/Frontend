@@ -1,14 +1,12 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, effect, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
-import { PageResponse } from '../../core/models/api.model';
-import { ProjectCard, ProjectMember, ProjectRole } from '../../core/models/project.model';
+import { ProjectMember } from '../../core/models/project.model';
 import { CreateTicketRequest, TicketDetail, TicketPriority, TicketType } from '../../core/models/ticket.model';
-import { OrganizationService, ProjectMemberService, ProjectService, TicketCollaborationService, TicketService } from '../../core/services/api-services';
-import { PermissionStore } from '../../core/services/permission-store.service';
-
+import { OrganizationService, ProjectMemberService, TicketCollaborationService, TicketService } from '../../core/services/api-services';
+import { ActiveProjectContext, PermissionStore } from '../../core/services/permission-store.service';
 interface ParentOption { id: string; ticketKey: string; title: string; type: TicketType; }
 
 @Component({
@@ -19,9 +17,11 @@ interface ParentOption { id: string; ticketKey: string; title: string; type: Tic
       <header><nav><a routerLink="/projects">Projects</a> / {{selectedProject()?.projectKey || 'Tickets'}} / Create</nav><h1>Create ticket</h1></header>
       @if (error()) { <div class="notice error" role="alert">{{ error() }}</div> }
       @if (createdTicketId()) { <div class="notice success" role="status">Ticket created. @if(canViewCreatedTicket()){<a [routerLink]="['/tickets',createdTicketId()]">Open ticket</a>}@else{<span>You do not have permission to view ticket details.</span>}</div> }
+      @if (!activeProject()) { <div class="notice" role="status">Switch to a project role before creating a ticket.</div> }
+      @else if (!canCreateInActiveProject()) { <div class="notice error" role="status">The active project role cannot create tickets. Switch to a project role with ticket creation permission.</div> }
       <form [formGroup]="form" (ngSubmit)="submit()">
         <section class="section"><h2>Work item details</h2><div class="fields">
-          <label>Project<select formControlName="projectId" (change)="loadProjectFields()"><option value="">Select accessible project</option>@for(project of projects();track project.id){<option [value]="project.id">{{project.projectKey}} · {{project.name}}</option>}</select></label>
+          <label>Project<input [value]="projectDisplayName()" readonly><input type="hidden" formControlName="projectId"></label>
           <label>Type<select formControlName="type"><option value="">Select type</option>@for(type of ticketTypes;track type){<option [value]="type">{{typeLabel(type)}}</option>}</select></label>
           <label class="wide">Title<input formControlName="title" maxlength="250" placeholder="Short, actionable summary"></label>
           <label class="wide">Description<textarea formControlName="description" maxlength="20000" rows="6" placeholder="Describe the work"></textarea></label>
@@ -33,7 +33,7 @@ interface ParentOption { id: string; ticketKey: string; title: string; type: Tic
           <label class="wide">Labels<input formControlName="labels" placeholder="Separate labels with commas"></label>
         </div></section>
         <section class="section"><h2>Attachments</h2><label class="file-label">Add files<input type="file" multiple (change)="selectFiles($event)"></label>@if(maxAttachmentMb()){<small>Organization limit: {{maxAttachmentMb()}} MB per file</small>}@if(files().length){<ul>@for(file of files();track file.name+file.lastModified){<li>{{file.name}} <small>({{file.size|number}} bytes)</small> <button type="button" (click)="removeFile(file)">Remove</button></li>}</ul>}</section>
-        <div class="actions"><a class="secondary" routerLink="/tickets">Cancel</a><button class="primary" type="submit" [disabled]="form.invalid || submitting()">{{submitting()?'Creating...':'Create ticket'}}</button></div>
+        <div class="actions"><a class="secondary" routerLink="/tickets">Cancel</a><button class="primary" type="submit" [disabled]="!canCreateInActiveProject() || form.invalid || submitting()">{{submitting()?'Creating...':'Create ticket'}}</button></div>
       </form>
     </section>`,
   styles: [`
@@ -41,7 +41,6 @@ interface ParentOption { id: string; ticketKey: string; title: string; type: Tic
   `]
 })
 export class TicketCreateComponent implements OnInit {
-  readonly projects = signal<ProjectCard[]>([]);
   readonly members = signal<ProjectMember[]>([]);
   readonly parentTickets = signal<ParentOption[]>([]);
   readonly files = signal<File[]>([]);
@@ -54,8 +53,6 @@ export class TicketCreateComponent implements OnInit {
 
   constructor(
     fb: FormBuilder,
-    route: ActivatedRoute,
-    private projectService: ProjectService,
     private memberService: ProjectMemberService,
     private ticketService: TicketService,
     private collaboration: TicketCollaborationService,
@@ -64,7 +61,7 @@ export class TicketCreateComponent implements OnInit {
     private permissions: PermissionStore,
   ) {
     this.form = fb.nonNullable.group({
-      projectId: [route.snapshot.queryParamMap.get('projectId') || '', Validators.required],
+      projectId: ['', Validators.required],
       type: ['' as TicketType | '', Validators.required],
       title: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(250)]],
       description: ['', Validators.maxLength(20000)],
@@ -75,43 +72,65 @@ export class TicketCreateComponent implements OnInit {
       dueDate: [''],
       labels: [''],
     });
+    this.form.controls.projectId.disable();
+    effect(() => {
+      const active = this.permissions.activeProject();
+      untracked(() => this.applyActiveProject(active));
+    });
   }
 
   ngOnInit(): void {
     this.organizationService.get().subscribe({ next: response => this.maxAttachmentMb.set(response.data.settings?.maxAttachmentMb ?? null) });
-    this.projectService.getProjects({ size: 100 }).subscribe({
-      next: response => {
-        const available = (response.data?.content || []).filter(project =>
-          this.permissions.hasProjectPermission(project.id, 'TICKET_CREATE'));
-        this.projects.set(available);
-        const requestedProject = this.form.controls.projectId.value;
-        if (requestedProject && available.some(project => project.id === requestedProject)) this.loadProjectFields();
-        else {
-          this.form.controls.projectId.setValue(available.length === 1 ? available[0].id : '');
-          this.loadProjectFields();
-        }
-      },
-      error: error => this.error.set(error?.error?.message || 'Unable to load accessible projects.'),
-    });
   }
 
-  selectedProject(): ProjectCard | null { return this.projects().find(project => project.id === this.form.controls.projectId.value) || null; }
+  activeProject(): ActiveProjectContext | null { return this.permissions.activeProject(); }
+  selectedProject(): ActiveProjectContext | null { return this.activeProject(); }
+  projectDisplayName(): string {
+    const active = this.activeProject();
+    return active ? `${active.projectKey} · ${active.projectName}` : 'No active project role';
+  }
   typeLabel(type: string): string { return type.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, char => char.toUpperCase()); }
 
+  canCreateInActiveProject(): boolean {
+    const active = this.permissions.activeProject();
+    return !!active && active.projectId === this.form.controls.projectId.value &&
+      active.effectiveProjectPermissions.includes('TICKET_CREATE');
+  }
+
   canAssign(): boolean {
-    return this.permissions.hasProjectPermission(this.form.controls.projectId.value, 'TICKET_ASSIGN');
+    const active = this.permissions.activeProject();
+    return !!active && active.projectId === this.form.controls.projectId.value &&
+      active.effectiveProjectPermissions.includes('TICKET_ASSIGN');
   }
 
   canViewCreatedTicket(): boolean {
-    return this.permissions.hasProjectPermission(this.form.controls.projectId.value, 'TICKET_VIEW');
+    const active = this.permissions.activeProject();
+    return !!active && active.projectId === this.form.controls.projectId.value &&
+      active.effectiveProjectPermissions.includes('TICKET_VIEW');
+  }
+
+  private lastActiveProject: ActiveProjectContext | null | undefined;
+
+  private applyActiveProject(active: ActiveProjectContext | null): void {
+    if (this.lastActiveProject === active) return;
+    this.lastActiveProject = active;
+    this.form.controls.projectId.setValue(active?.projectId || '');
+    this.form.controls.projectId.disable();
+    this.form.patchValue({ type: '', priority: '', assigneeUserId: '', parentTicketId: '', storyPoints: '', dueDate: '', labels: '' });
+    this.members.set([]);
+    this.parentTickets.set([]);
+    this.error.set('');
+    if (active) this.loadProjectFields();
   }
 
   loadProjectFields(): void {
-    const projectId = this.form.controls.projectId.value;
+    const active = this.permissions.activeProject();
+    const projectId = active?.projectId || '';
     this.form.patchValue({ assigneeUserId: '', parentTicketId: '' });
     this.members.set([]);
     this.parentTickets.set([]);
-    if (!this.permissions.hasProjectPermission(projectId, 'TICKET_CREATE')) return;
+    if (!active || projectId !== this.form.controls.projectId.value ||
+      !active.effectiveProjectPermissions.includes('TICKET_CREATE')) return;
     if (this.canAssign()) {
       this.memberService.getMembers(projectId).subscribe({
         next: response => {
@@ -144,12 +163,13 @@ export class TicketCreateComponent implements OnInit {
   removeFile(file: File): void { this.files.update(files => files.filter(item => item !== file)); }
 
   submit(): void {
-    if (!this.permissions.hasProjectPermission(this.form.controls.projectId.value, 'TICKET_CREATE') || this.form.invalid || this.submitting()) { this.form.markAllAsTouched(); return; }
+    const active = this.permissions.activeProject();
+    if (!active || !this.canCreateInActiveProject() || this.form.invalid || this.submitting()) { this.form.markAllAsTouched(); return; }
     this.submitting.set(true);
     this.error.set('');
     const value = this.form.getRawValue();
     const request: CreateTicketRequest = {
-      projectId: value.projectId,
+      projectId: active.projectId,
       type: value.type as TicketType,
       title: value.title,
       description: value.description || undefined,

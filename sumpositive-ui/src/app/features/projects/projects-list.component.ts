@@ -155,7 +155,8 @@ export class ProjectsListComponent implements OnInit {
   }
 
   private setPage(data: PageResponse<ProjectCard>): void {
-    this.projects.set(data?.content || []);
+    const memberships = this.permissions.projectRoles();
+    this.projects.set((data?.content || []).filter(project => memberships[project.id]?.projectId === project.id));
     this.totalPages.set(Math.max(data?.totalPages || 1, 1));
     this.totalElements.set(data?.totalElements || 0);
   }

@@ -13,6 +13,7 @@ describe('ProjectsListComponent', () => {
     hasProjectPermission: ReturnType<typeof vi.fn>;
     projectSettingsAllowed: ReturnType<typeof vi.fn>;
     activateProject: ReturnType<typeof vi.fn>;
+    projectRoles: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
@@ -21,6 +22,7 @@ describe('ProjectsListComponent', () => {
       hasProjectPermission: vi.fn(() => true),
       projectSettingsAllowed: vi.fn(() => true),
       activateProject: vi.fn(() => of({ projectId: 'project-1' })),
+      projectRoles: vi.fn(() => ({ 'project-1': { projectId: 'project-1' } })),
     };
     await TestBed.configureTestingModule({
       imports: [ProjectsListComponent],
@@ -35,9 +37,13 @@ describe('ProjectsListComponent', () => {
                   id: 'project-1', name: 'Northwind', projectKey: 'NORTH', description: 'Migration', status: 'ACTIVE',
                   leadUserId: 'lead', leadFullName: 'Lead User', membersCount: 4, openTicketsCount: 2,
                   totalTicketsCount: 8, startDate: '2026-01-01', targetEndDate: '2026-03-31', updatedAt: '2026-01-01'
+                }, {
+                  id: 'project-2', name: 'Unassigned project', projectKey: 'OTHER', description: null, status: 'ACTIVE',
+                  leadUserId: 'lead-2', leadFullName: 'Another Lead', membersCount: 3, openTicketsCount: 1,
+                  totalTicketsCount: 3, startDate: null, targetEndDate: null, updatedAt: '2026-01-02'
                 }],
                 totalPages: 1,
-                totalElements: 1
+                totalElements: 2
               }
             }),
             archive: () => of({ data: null }),
@@ -58,6 +64,11 @@ describe('ProjectsListComponent', () => {
   it('renders a project returned by the projects API', () => {
     expect(fixture.nativeElement.textContent).toContain('Northwind');
     expect(fixture.nativeElement.textContent).toContain('NORTH');
+  });
+
+  it('hides API projects the user is not a member of', () => {
+    expect(fixture.nativeElement.textContent).not.toContain('Unassigned project');
+    expect(fixture.componentInstance.projects().map(project => project.id)).toEqual(['project-1']);
   });
 
   it('shows project creation only through the permission check', () => {

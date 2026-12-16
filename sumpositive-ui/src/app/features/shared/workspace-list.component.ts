@@ -154,7 +154,7 @@ export class WorkspaceListComponent implements OnInit {
         error: error => this.error.set(error?.error?.message || 'Unable to load projects.'),
       });
     } else if (this.title === 'Tickets') {
-      this.tickets.getTickets({ search: this.search || undefined, status: this.statusFilter || undefined, priority: this.priorityFilter || undefined, page: this.page(), size: 20 }).pipe(finalize(() => this.loading.set(false))).subscribe({
+      this.tickets.getTickets({ projectId: this.permissions.activeProject()?.projectId, search: this.search || undefined, status: this.statusFilter || undefined, priority: this.priorityFilter || undefined, page: this.page(), size: 20 }).pipe(finalize(() => this.loading.set(false))).subscribe({
         next: response => this.setPage(response.data),
         error: error => this.error.set(error?.error?.message || 'Unable to load tickets.'),
       });
